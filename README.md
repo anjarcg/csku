@@ -22,7 +22,7 @@ panel/     umkm-panel (FastAPI) — app/main.py, Dockerfile, requirements.txt
 engine/    umkm-engine (FastAPI) — app/, tests-regress.sh
 bridge/    csku-bridge — app.py
 mpwa/      mpwa-uji — Dockerfile.php + src/ (Laravel + server.js)
-db/        mpwa.sql.gz (data MySQL), panel.db.gz (SQLite panel), chatdb-schema.sql.gz
+db/        schema DB: mpwa.sql.gz (MySQL), panel-schema.sql.gz (SQLite), chatdb-schema.sql.gz (Postgres)
 reference/ docker-compose asli dari VPS (untuk perbandingan)
 scripts/   deploy.sh, sync-env.py
 ```
@@ -66,5 +66,5 @@ terenkripsi `envs.tar.gz.enc`). Daftar key ada di tiap `.env.example`.
 - `mpwa/src/credentials/` (sesi WhatsApp) dan `node_modules/`, `vendor/` tidak diikutkan —
   di-install ulang saat deploy; WhatsApp perlu pairing ulang.
 - Tabel Postgres CSku semuanya kosong saat backup (hanya skema) — dump ada di `db/chatdb-schema.sql.gz`.
-- Data panel ada di `db/panel.db.gz` (SQLite, volume `panel-data`).
+- Repo **publik**: data pengguna, token sesi, nomor WA, dan sesi WhatsApp **tidak** disertakan — hanya skema DB. Backup data ada di repo backup terenkripsi terpisah.
 - Diagram & konteks arsitektur: lihat `wiki/concepts/chat-umkm-bot.md` di repo Hermes.
