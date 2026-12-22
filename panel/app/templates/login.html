@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Masuk | Panel Merchant{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <h1>Masuk ke panel</h1>
+  <p class="lede">Kelola merchant, nomor bot, dan spreadsheet produk Anda.</p>
+
+  {% if error %}
+  <div class="err-summary" role="alert" tabindex="-1" id="err-title">
+    <h2>Ada yang belum benar</h2>
+    <p>{{ error }}</p>
+  </div>
+  {% endif %}
+
+  <div class="card">
+    <form method="post" action="/login" novalidate>
+      <div class="field">
+        <label for="username">Username</label>
+        <input type="text" id="username" name="username" autocomplete="username" required>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" autocomplete="current-password" required>
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary" type="submit">Masuk</button>
+      </div>
+      <p class="alt"><a href="/lupa-password">Lupa password?</a></p>
+    </form>
+  </div>
+  <p class="alt">Belum punya akun? <a href="/register">Daftar, dapat uji coba 1 hari</a></p>
+</div>
+{% if error %}
+<script>document.getElementById('err-title')?.focus();</script>
+{% endif %}
+{% endblock %}

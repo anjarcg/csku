@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}Panel Merchant{% endblock %}</title>
+<style>
+  :root {
+    --bg: #0F172A;
+    --card: #1B2336;
+    --card-2: #272F42;
+    --primary: #1E293B;
+    --fg: #F8FAFC;
+    --muted-fg: #94A3B8;
+    --border: #475569;
+    --accent: #22C55E;
+    --on-accent: #0F172A;
+    --danger: #F87171;
+    --danger-bg: #451a1a;
+    --radius: 12px;
+    --radius-sm: 9px;
+    --maxw: 1320px;
+    --sidebar-w: 264px;
+    --topbar-h: 62px;
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #F8FAFC;
+      --card: #FFFFFF;
+      --card-2: #EEF2F7;
+      --primary: #1E293B;
+      --fg: #0F172A;
+      --muted-fg: #475569;
+      --border: #CBD5E1;
+      --danger: #B91C1C;
+      --danger-bg: #FEE2E2;
+    }
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--fg);
+    font-family: 'Outfit', system-ui, -apple-system, sans-serif;
+    font-size: 16px; line-height: 1.6; min-height: 100dvh;
+    -webkit-font-smoothing: antialiased;
+  }
+  .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+  .wrap { max-width: var(--maxw); width: 100%; margin: 0 auto; padding: 0 24px; }
+
+  header {
+    position: sticky; top: 0; z-index: 40;
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: blur(10px); border-bottom: 1px solid var(--border);
+  }
+  .nav { height: 68px; display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--fg); min-width: 0; }
+  .brand-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+  .brand-name { font-weight: 600; font-size: 17px; letter-spacing: -0.01em; white-space: nowrap; }
+  .brand-sub { color: var(--muted-fg); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 11px 20px; border-radius: 999px; font-size: 15px; font-weight: 500;
+    text-decoration: none; border: 1px solid transparent; cursor: pointer;
+    font-family: inherit; transition: transform 0.22s var(--ease), background 0.22s var(--ease), border-color 0.22s var(--ease);
+    white-space: nowrap;
+  }
+  .btn:active { transform: translateY(1px) scale(0.985); }
+  .btn-primary { background: var(--accent); color: var(--on-accent); }
+  .btn-primary:hover { filter: brightness(1.07); transform: translateY(-1px); }
+  .btn-ghost { background: transparent; color: var(--fg); border-color: var(--border); }
+  .btn-ghost:hover { border-color: var(--fg); transform: translateY(-1px); }
+  .btn[disabled] { opacity: 0.55; cursor: not-allowed; transform: none; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  main { padding: 42px 0 80px; }
+  h1 { font-size: clamp(1.75rem, 3.2vw, 2.35rem); line-height: 1.14; letter-spacing: -0.028em; font-weight: 600; }
+  h2 { font-size: 1.28rem; letter-spacing: -0.018em; font-weight: 600; }
+  .lede { color: var(--muted-fg); margin-top: 10px; max-width: 46rem; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 26px;
+  }
+  .grid { display: grid; gap: 22px; }
+  .grid > *, .grid-2 > * { min-width: 0; }
+  .grid-2 { grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 1024px) { .grid-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+
+  /* form */
+  .field { margin-top: 18px; }
+  label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 7px; }
+  .hint { color: var(--muted-fg); font-size: 12.5px; margin-top: 6px; }
+  input[type=text], input[type=password], input[type=url] {
+    width: 100%; padding: 12px 14px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border); background: var(--card-2); color: var(--fg);
+    font-family: inherit; font-size: 15px; transition: border-color 0.2s var(--ease);
+  }
+  input:focus { border-color: var(--accent); outline: none; }
+  input[aria-invalid="true"] { border-color: var(--danger); }
+  .err-inline { color: var(--danger); font-size: 13px; margin-top: 6px; min-height: 0; }
+  .err-summary {
+    background: var(--danger-bg); border: 1px solid var(--danger); color: var(--fg);
+    border-radius: var(--radius-sm); padding: 14px 16px; margin-bottom: 20px;
+  }
+  .err-summary h2 { font-size: 15px; margin-bottom: 6px; }
+  .err-summary a { color: var(--danger); }
+  .ok-box {
+    background: color-mix(in srgb, var(--accent) 14%, var(--card));
+    border: 1px solid var(--accent); border-radius: var(--radius-sm);
+    padding: 14px 16px; margin-bottom: 20px;
+  }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px;
+    border-radius: 999px; font-size: 12.5px; font-weight: 500;
+    border: 1px solid var(--border); color: var(--muted-fg);
+  }
+  .badge-live { border-color: var(--accent); color: var(--accent); }
+  .badge-warn { border-color: var(--danger); color: var(--danger); }
+
+  .kv { display: grid; grid-template-columns: 13rem 1fr; gap: 8px 16px; margin-top: 16px; font-size: 14.5px; }
+  .kv dt { color: var(--muted-fg); }
+  .kv dd { word-break: break-word; }
+
+  .qr-box {
+    margin-top: 18px; background: var(--card-2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 18px; text-align: center; min-height: 180px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  }
+  .qr-box img { width: 220px; height: 220px; border-radius: 8px; background: #fff; }
+  .pairing-code {
+    font-family: 'JetBrains Mono', monospace; font-size: 26px; letter-spacing: 0.16em;
+    font-weight: 500; color: var(--accent);
+  }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+  .foot-note { color: var(--muted-fg); font-size: 13px; margin-top: 26px; }
+  .auth-wrap { max-width: 440px; margin: 6vh auto 0; }
+  .alt { margin-top: 18px; font-size: 14px; color: var(--muted-fg); }
+  .alt a { color: var(--accent); }
+
+  /* tambahan fase 1 */
+  .nav .btn { padding: 8px 15px; font-size: 14px; }
+  .nav-links { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+  .warn-box {
+    background: color-mix(in srgb, #D97706 14%, var(--card));
+    border: 1px solid #D97706; border-radius: var(--radius-sm);
+    padding: 14px 16px; margin-bottom: 20px;
+  }
+  .danger-box {
+    background: var(--danger-bg); border: 1px solid var(--danger);
+    border-radius: var(--radius-sm); padding: 14px 16px; margin-bottom: 20px;
+  }
+  .paket-grid { display: grid; gap: 18px; grid-template-columns: repeat(3, 1fr); margin-top: 26px; }
+  @media (max-width: 900px) { .paket-grid { grid-template-columns: 1fr; } }
+  .paket-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 26px; display: flex; flex-direction: column;
+  }
+  .paket-card.paket-utama { border-color: var(--accent); border-width: 2px; }
+  .paket-nama { font-size: 1.15rem; font-weight: 600; letter-spacing: -0.015em; }
+  .paket-harga { font-family: 'JetBrains Mono', monospace; font-size: 1.85rem; letter-spacing: -0.02em; margin-top: 10px; }
+  .paket-per { color: var(--muted-fg); font-size: 0.92rem; }
+  .paket-kuota { margin-top: 12px; font-size: 1.02rem; font-weight: 500; }
+  .paket-list { margin-top: 16px; display: grid; gap: 9px; }
+  .paket-list li { list-style: none; display: flex; gap: 9px; align-items: flex-start; font-size: 0.93rem; color: var(--muted-fg); }
+  .paket-list svg { flex: none; margin-top: 3px; }
+  .paket-card .actions { margin-top: auto; padding-top: 20px; }
+  .label-kecil {
+    display: inline-block; font-family: 'JetBrains Mono', monospace; font-size: 10.5px;
+    text-transform: uppercase; letter-spacing: 0.16em; color: var(--accent); margin-bottom: 8px;
+  }
+  .bar-kuota { height: 8px; border-radius: 999px; background: var(--card-2); overflow: hidden; margin-top: 12px; }
+  .bar-kuota > span { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+  .bar-kuota.awas > span { background: #D97706; }
+  .bar-kuota.kritis > span, .bar-kuota.habis > span { background: var(--danger); }
+  .nomor-besar { font-family: 'JetBrains Mono', monospace; font-size: 1.55rem; letter-spacing: -0.01em; }
+  .step-bar { display: flex; gap: 8px; margin: 22px 0 8px; }
+  .step-bar span {
+    flex: 1; height: 6px; border-radius: 999px; background: var(--card-2);
+  }
+  .step-bar span.isi { background: var(--accent); }
+  input[type=file] {
+    width: 100%; padding: 11px 14px; border-radius: var(--radius-sm);
+    border: 1px dashed var(--border); background: var(--card-2); color: var(--fg);
+    font-family: inherit; font-size: 14px;
+  }
+  select, textarea {
+    width: 100%; padding: 12px 14px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border); background: var(--card-2); color: var(--fg);
+    font-family: inherit; font-size: 15px;
+  }
+  .btn-danger { color: var(--danger); border-color: var(--danger); }
+  .btn-danger:hover { border-color: var(--danger); background: var(--danger-bg); }
+  .btn-light { background: var(--fg); color: var(--bg); }
+  .btn-kecil { padding: 6px 12px; font-size: 13px; }
+
+  /* ===== Tabel responsif: scroll di desktop, kartu bertumpuk di mobile ===== */
+  .tabel-wrap { width: 100%; max-width: 100%; overflow-x: auto; margin-top: 14px; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+  table.tabel { width: 100%; min-width: 680px; border-collapse: collapse; font-size: 14px; }
+  table.tabel th { text-align: left; padding: 10px; color: var(--muted-fg); font-weight: 500; white-space: nowrap; }
+  table.tabel td { padding: 12px 10px; border-top: 1px solid var(--border); vertical-align: middle; overflow-wrap: anywhere; }
+  table.tabel .no-wrap { white-space: nowrap; }
+
+  /* halaman admin pengguna: layout bertumpuk, kartu form & tabel tidak dipaksa menyamping */
+  .admin-tabs { margin-top: 18px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .admin-users-grid { margin-top: 26px; display: grid; gap: 22px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .admin-users-grid > * { min-width: 0; }
+  .form-grid { display: grid; gap: 0 18px; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 620px) { .form-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .field--full { grid-column: 1 / -1; }
+  .form-grid .field { margin-top: 16px; }
+  .form-grid .err-inline:empty { display: none; }
+  label.cek { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 0; font-weight: 500; }
+  label.cek input { width: auto; flex: none; }
+  .tautan-nama { color: var(--fg); font-weight: 500; }
+  .tabel-users .sel-pengguna { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .tabel-users .sel-aksi { white-space: nowrap; }
+
+  @media (max-width: 640px) {
+    /* Tabel tetap satu baris per pengguna di semua ukuran.
+       Geser tabel ke kiri dan kanan di dalam bingkainya, halaman tidak ikut geser. */
+    .tabel-wrap { overflow-x: auto; }
+    table.tabel { font-size: 13.5px; }
+    table.tabel th, table.tabel td { padding: 10px 8px; }
+    h1 { font-size: 1.7rem; }
+    .card { padding: 16px; }
+    .paket-harga { font-size: 1.55rem; }
+    .nomor-besar { font-size: 1.15rem; overflow-wrap: anywhere; }
+    .pairing-code { font-size: 21px; }
+    .brand-sub { font-size: 10.5px; max-width: 44vw; }
+    .topbar-title { display: none; }
+  }
+
+  .dialog-latar {
+    position: fixed; inset: 0; background: rgba(2, 6, 23, 0.55); z-index: 60;
+    display: flex; align-items: center; justify-content: center; padding: 22px;
+  }
+  .dialog {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 24px; max-width: 430px; width: 100%;
+    max-height: 90vh; max-height: 90dvh; overflow-y: auto; overscroll-behavior: contain;
+  }
+  .dialog-lebar { max-width: 640px; }
+  .dialog h2 { font-size: 1.12rem; }
+  .dialog p { margin-top: 10px; color: var(--muted-fg); font-size: 0.96rem; }
+  .dialog .actions { margin-top: 18px; }
+  dt.mono, dd.mono { font-family: 'JetBrains Mono', monospace; }
+  .faq dt { font-weight: 600; margin-top: 18px; }
+  .faq dd { margin-top: 6px; color: var(--muted-fg); }
+  .langkah-no {
+    font-family: 'JetBrains Mono', monospace; font-size: 11.5px; letter-spacing: 0.18em;
+    text-transform: uppercase; color: var(--accent);
+  }
+
+  /* ===== Shell aplikasi login: drawer klik-buka-tutup (semua ukuran) ===== */
+  .shell { display: block; min-height: 100dvh; }
+  .sidebar {
+    width: min(300px, 84vw); flex: none;
+    position: fixed; inset: 0 auto 0 0; height: 100dvh;
+    transform: translateX(-108%);
+    transition: transform 0.28s var(--ease);
+    background: var(--card); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    padding: 22px 16px 16px; gap: 18px; z-index: 50;
+    box-shadow: 24px 0 60px rgba(2, 6, 23, 0.35);
+  }
+  .sidebar.open { transform: translateX(0); }
+  .sidebar .brand { gap: 12px; }
+  .sidebar .brand svg { flex: none; }
+  .side-label {
+    font-family: 'JetBrains Mono', monospace; font-size: 10.5px;
+    text-transform: uppercase; letter-spacing: 0.16em;
+    color: var(--muted-fg); padding: 0 12px; margin-top: 6px;
+  }
+  .side-nav { display: flex; flex-direction: column; gap: 4px; }
+  .side-link {
+    display: flex; align-items: center; gap: 10px;
+    min-height: 44px; padding: 10px 12px; border-radius: 10px;
+    color: var(--muted-fg); text-decoration: none;
+    font-size: 14.5px; font-weight: 500; line-height: 1.35;
+    border: 1px solid transparent;
+  }
+  .side-link:hover { color: var(--fg); background: var(--card-2); }
+  .side-link.active {
+    color: var(--fg); background: color-mix(in srgb, var(--accent) 14%, var(--card));
+    border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+  }
+  .side-link.active::before {
+    content: ""; width: 4px; align-self: stretch; border-radius: 999px;
+    background: var(--accent); flex: none;
+  }
+  .side-sub { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 2px 14px; padding-left: 12px; border-left: 1px solid var(--border); }
+  .side-sub .side-link { min-height: 40px; font-size: 13.5px; }
+  .side-foot {
+    margin-top: auto; border-top: 1px solid var(--border); padding-top: 14px;
+    display: grid; gap: 10px;
+  }
+  .side-user { font-size: 13px; color: var(--muted-fg); padding: 0 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .side-user strong { display: block; color: var(--fg); font-size: 14px; }
+  .side-foot .btn { width: 100%; }
+  .scrim {
+    display: block; position: fixed; inset: 0; z-index: 45;
+    background: rgba(2, 6, 23, 0.55); border: 0; padding: 0; cursor: pointer;
+  }
+  .scrim[hidden] { display: none; }
+  .shell-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .topbar {
+    min-height: var(--topbar-h); position: sticky; top: 0; z-index: 40;
+    display: flex; align-items: center; gap: 12px;
+    padding-top: 0; padding-bottom: 0; padding-left: 22px; padding-right: 22px;
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: blur(10px); border-bottom: 1px solid var(--border);
+  }
+  .topbar-inner {
+    width: 100%; max-width: var(--maxw); margin: 0 auto;
+    display: flex; align-items: center; gap: 12px; min-width: 0;
+    padding-top: 9px; padding-bottom: 9px;
+  }
+  .topbar-title { font-size: 14px; color: var(--muted-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .burger {
+    display: inline-flex; width: 44px; height: 44px; flex: none;
+    border-radius: 10px; border: 1px solid var(--border);
+    background: transparent; color: var(--fg); cursor: pointer;
+    align-items: center; justify-content: center; flex-direction: column; gap: 5px;
+  }
+  .burger span { display: block; width: 18px; height: 2px; border-radius: 2px; background: currentColor; }
+  .shell-main main { flex: 1; width: 100%; }
+
+  /* ===== Mobile: padding + brand ringkas (drawer sudah global) ===== */
+  @media (max-width: 959px) {
+    .wrap { padding-left: 16px; padding-right: 16px; }
+    .nav { height: auto; min-height: 60px; padding-top: 10px; padding-bottom: 10px; }
+    .brand-name { font-size: 16px; }
+    .brand-sub { font-size: 11px; max-width: 56vw; }
+    .nav-links { gap: 6px; }
+    .nav-links .btn { padding: 7px 10px; font-size: 12px; }
+    main { padding: 26px 0 56px; }
+    .card { padding: 19px; }
+    .kv { grid-template-columns: 1fr; gap: 2px; }
+    .kv dd { margin-bottom: 10px; }
+    .actions { gap: 8px; }
+    .actions .btn { flex: 1 1 auto; }
+    .tabel-wrap { -webkit-overflow-scrolling: touch; }
+
+    .topbar { padding: 0 14px; }
+    .topbar .brand-sub { max-width: 46vw; }
+  }
+  @media (max-width: 560px) {
+    h1 { font-size: 1.7rem; }
+    .card { padding: 16px; }
+    .paket-harga { font-size: 1.55rem; }
+    .nomor-besar { font-size: 1.15rem; overflow-wrap: anywhere; }
+    .pairing-code { font-size: 21px; }
+    .brand-sub { font-size: 10.5px; max-width: 44vw; }
+    .topbar-title { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none; animation: none; }
+    html { scroll-behavior: auto; }
+  }
+</style>
+</head>
+<body>
+{% set path = request.url.path if request is defined and request else "/" %}
+{% if user %}
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Menu utama">
+    <a class="brand" href="/dashboard" aria-label="CSku, ke dashboard">
+      <svg width="34" height="34" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect width="32" height="32" rx="9" fill="var(--primary)"></rect>
+        <path d="M10 21.5V10.5h3.4c2.5 0 4.1 1.3 4.1 3.4 0 1.5-.8 2.6-2.2 3.1l2.6 4.5h-2.5l-2.3-4.1h-1.3v4.1H10Zm2.2-5.8h1.2c1.2 0 1.9-.6 1.9-1.6s-.7-1.6-1.9-1.6h-1.2v3.2Z" fill="var(--accent)"></path>
+        <path d="M20.2 21.5V10.5h2.2v11h-2.2Z" fill="var(--fg)"></path>
+      </svg>
+      <span class="brand-text">
+        <span class="brand-name">CSku</span>
+        <span class="brand-sub">Panel Merchant dan CS WhatsApp</span>
+      </span>
+    </a>
+
+    <div>
+      <div class="side-label">Menu</div>
+      <nav class="side-nav" aria-label="Menu merchant">
+        <a class="side-link {% if path == '/dashboard' or path.startswith('/mulai') %}active{% endif %}" {% if path == '/dashboard' or path.startswith('/mulai') %}aria-current="page"{% endif %} href="/dashboard">Dashboard</a>
+        <a class="side-link {% if path.startswith('/langganan') %}active{% endif %}" {% if path.startswith('/langganan') %}aria-current="page"{% endif %} href="/langganan">Langganan</a>
+        {% if path.startswith('/langganan') %}
+        <div class="side-sub" aria-label="Submenu langganan">
+          <a class="side-link {% if path.startswith('/langganan/bayar') %}active{% endif %}" href="/langganan/bayar">Pembayaran</a>
+          <a class="side-link {% if path == '/langganan/riwayat' %}active{% endif %}" href="/langganan/riwayat">Riwayat pembayaran</a>
+        </div>
+        {% endif %}
+        <a class="side-link {% if path.startswith('/pengaturan') %}active{% endif %}" {% if path.startswith('/pengaturan') %}aria-current="page"{% endif %} href="/pengaturan">Pengaturan</a>
+        <a class="side-link {% if path.startswith('/bantuan') %}active{% endif %}" {% if path.startswith('/bantuan') %}aria-current="page"{% endif %} href="/bantuan">Bantuan</a>
+      </nav>
+    </div>
+
+    {% if user.is_admin %}
+    <div>
+      <div class="side-label">Admin</div>
+      <nav class="side-nav" aria-label="Menu admin">
+        <a class="side-link {% if path.startswith('/admin/users') %}active{% endif %}" href="/admin/users">Pengguna</a>
+        <a class="side-link {% if path.startswith('/admin/paket') %}active{% endif %}" href="/admin/paket">Biaya paket</a>
+        <a class="side-link {% if path.startswith('/admin/pembayaran') %}active{% endif %}" href="/admin/pembayaran">Pembayaran</a>
+      </nav>
+    </div>
+    {% endif %}
+
+    <div class="side-foot">
+      <div class="side-user"><strong>{{ user.username }}</strong>{{ 'Admin' if user.is_admin else 'Merchant' }}</div>
+      <form method="post" action="/logout">
+        <button class="btn btn-ghost" type="submit">Keluar</button>
+      </form>
+    </div>
+  </aside>
+  <button class="scrim" id="scrim" hidden aria-label="Tutup menu"></button>
+
+  <div class="shell-main">
+    <header class="topbar">
+     <div class="topbar-inner">
+      <button class="burger" id="burger" type="button" aria-label="Buka menu" aria-expanded="false" aria-controls="sidebar">
+        <span></span><span></span><span></span>
+      </button>
+      <a class="brand" href="/dashboard" aria-label="CSku, ke dashboard">
+        <span class="brand-text">
+          <span class="brand-name">CSku</span>
+          <span class="brand-sub">Panel Merchant dan CS WhatsApp</span>
+        </span>
+      </a>
+      <span class="topbar-title">
+        {% if path.startswith('/admin') %}Area admin{% elif path.startswith('/langganan') %}Langganan{% elif path.startswith('/pengaturan') %}Pengaturan{% elif path.startswith('/bantuan') %}Bantuan{% elif path.startswith('/mulai') %}Lengkapi data toko{% else %}Dashboard merchant{% endif %}
+      </span>
+     </div>
+    </header>
+    <main class="wrap">
+      {{ self.content() }}
+    </main>
+  </div>
+</div>
+<script>
+(function () {
+  var sb = document.getElementById('sidebar');
+  var burger = document.getElementById('burger');
+  var scrim = document.getElementById('scrim');
+  if (!sb || !burger || !scrim) return;
+  function openMenu(o) {
+    sb.classList.toggle('open', o);
+    scrim.hidden = !o;
+    burger.setAttribute('aria-expanded', o ? 'true' : 'false');
+    burger.setAttribute('aria-label', o ? 'Tutup menu' : 'Buka menu');
+  }
+  burger.addEventListener('click', function () { openMenu(!sb.classList.contains('open')); });
+  scrim.addEventListener('click', function () { openMenu(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') openMenu(false); });
+  sb.addEventListener('click', function (e) {
+    if (e.target.closest('a')) openMenu(false);
+  });
+})();
+</script>
+{% else %}
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="/" aria-label="CSku, beranda">
+      <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect width="32" height="32" rx="9" fill="var(--primary)"></rect>
+        <path d="M10 21.5V10.5h3.4c2.5 0 4.1 1.3 4.1 3.4 0 1.5-.8 2.6-2.2 3.1l2.6 4.5h-2.5l-2.3-4.1h-1.3v4.1H10Zm2.2-5.8h1.2c1.2 0 1.9-.6 1.9-1.6s-.7-1.6-1.9-1.6h-1.2v3.2Z" fill="var(--accent)"></path>
+        <path d="M20.2 21.5V10.5h2.2v11h-2.2Z" fill="var(--fg)"></path>
+      </svg>
+      <span class="brand-text">
+        <span class="brand-name">CSku</span>
+        <span class="brand-sub">Panel Merchant dan CS WhatsApp</span>
+      </span>
+    </a>
+    <nav aria-label="Navigasi" class="nav-links">
+      <a class="btn btn-ghost" href="/login">Masuk</a>
+      <a class="btn btn-primary" href="/register">Daftar</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+{% block content %}{% endblock %}
+</main>
+{% endif %}
+</body>
+</html>

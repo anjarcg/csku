@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Top-up PAYG | Umkmku{% endblock %}
+{% block content %}
+<h1>Top-up PAYG</h1>
+<p class="lede">Isi saldo bayar per balasan. Dipakai otomatis saat kuota paket habis. Tarif mengikuti paket aktif. Minimal Rp2.000.</p>
+
+{% if error %}<div class="danger-box" role="alert" style="margin-top:18px">{{ error }}</div>{% endif %}
+{% if info %}<div class="ok-box" role="status" style="margin-top:18px">{{ info }}</div>{% endif %}
+
+<section class="card" style="margin-top:22px;max-width:560px" aria-labelledby="judul-topup">
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between">
+    <h2 id="judul-topup" style="display:flex;align-items:center;gap:10px">
+      <span aria-hidden="true" style="width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 16%,var(--card));border:1px solid color-mix(in srgb,var(--accent) 38%,var(--border))">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6H19a2 2 0 0 1 2 2v8a2.5 2.5 0 0 1-2.5 2.5H5.5A2.5 2.5 0 0 1 3 16v-7.5Z" stroke="var(--accent)" stroke-width="1.6"/><path d="M16.5 12a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6Z" stroke="var(--accent)" stroke-width="1.5"/></svg>
+      </span>
+      Isi saldo PAYG
+    </h2>
+    <span class="badge mono" style="font-size:11px;letter-spacing:.04em">Rp {{ payg_tarif or 500 }}/balasan</span>
+  </div>
+
+  <div style="margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <div style="background:var(--card-2);border:1px solid var(--border);border-radius:12px;padding:12px 14px">
+      <div class="hint" style="margin:0">Saldo sekarang</div>
+      <div class="mono" style="margin-top:4px;font-weight:600;color:var(--fg)">{{ payg_saldo_tampil or 'Rp0' }}</div>
+      <div class="hint" style="margin-top:2px">{{ payg_estimasi if payg_estimasi is not none else 0 }} balasan</div>
+    </div>
+    <div style="background:var(--card-2);border:1px solid var(--border);border-radius:12px;padding:12px 14px">
+      <div class="hint" style="margin:0">Tarif kamu</div>
+      <div class="mono" style="margin-top:4px;font-weight:600;color:var(--fg)">Rp {{ payg_tarif or 500 }}</div>
+      <div class="hint" style="margin-top:2px">{{ payg_paket_label or 'Free' }} per balasan</div>
+    </div>
+  </div>
+
+  <form method="post" action="/payg/topup" style="margin-top:18px" novalidate>
+    <div class="field" style="margin-top:0">
+      <label for="nominal">Nominal top-up</label>
+      <input type="text" id="nominal" name="nominal" inputmode="numeric" placeholder="30000" value="{{ nominal or '' }}" required aria-describedby="hint-nominal err-nominal" style="font-family:'JetBrains Mono',monospace">
+      <div class="hint" id="hint-nominal">Minimal Rp2.000. Masuk instan via QRIS. Contoh: 2000, 5000, 10000.</div>
+      <div class="err-inline" id="err-nominal" aria-live="polite"></div>
+    </div>
+
+    <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+      {% for n in [2000,5000,10000,30000] %}
+      <button type="button" class="btn btn-ghost btn-kecil preset" data-val="{{ n }}" style="font-family:'JetBrains Mono',monospace">Rp{{ n//1000 }}k</button>
+      {% endfor %}
+    </div>
+
+    <div class="hint" id="preview-estimasi" style="margin-top:14px;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--card-2)">Estimasi balasan akan tampil setelah nominal diisi.</div>
+
+    <div class="actions">
+      <button class="btn btn-primary" type="submit" id="btn-bayar">Buat QRIS</button>
+      <a class="btn btn-ghost" href="/dashboard">Kembali</a>
+    </div>
+    <p class="hint" style="margin-top:10px">Dengan lanjut, kamu setuju pembayaran diproses via QRIS. Kode PAYG-xxxx berlaku 10 menit.</p>
+  </form>
+
+  <details style="margin-top:16px;border:1px solid var(--border);border-radius:12px;padding:12px 14px;background:var(--card-2)">
+    <summary style="cursor:pointer;font-size:13px;font-weight:600;list-style:none">Tarif per paket</summary>
+    <div class="tabel-wrap" style="margin-top:10px">
+      <table class="tabel" style="font-size:13px">
+        <thead><tr><th>Paket</th><th>Tarif</th></tr></thead>
+        <tbody>
+          <tr><td>Free</td><td class="mono">Rp500</td></tr>
+          <tr><td>Lite</td><td class="mono">Rp298</td></tr>
+          <tr><td>Kios</td><td class="mono">Rp299</td></tr>
+          <tr><td>Toko</td><td class="mono">Rp166</td></tr>
+          <tr><td>Gerai</td><td class="mono">Rp119</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </details>
+</section>
+
+<script>
+(function(){
+  var inp=document.getElementById('nominal');
+  var err=document.getElementById('err-nominal');
+  var prev=document.getElementById('preview-estimasi');
+  var tarif=parseInt('{{ payg_tarif or 500 }}',10)||500;
+  function fmt(n){ try{return 'Rp'+Number(n).toLocaleString('id-ID')}catch(e){return 'Rp'+n} }
+  function upd(){
+    var raw=(inp.value||'').replace(/\D/g,'');
+    if(!raw){ prev.textContent='Estimasi balasan akan tampil setelah nominal diisi.'; if(err) err.textContent=''; return; }
+    var v=parseInt(raw,10)||0;
+    if(v>0 && v<2000){ if(err) err.textContent='Minimal Rp2.000.'; } else { if(err) err.textContent=''; }
+    if(v>=2000){ var est=Math.floor(v/tarif); prev.textContent=fmt(v)+' sekitar '+est+' balasan dengan tarif Rp'+tarif+'/balasan.'; }
+    else if(v>0){ prev.textContent=fmt(v)+' belum cukup untuk top-up minimal.'; }
+  }
+  if(inp){ inp.addEventListener('input',upd); upd(); }
+  document.querySelectorAll('.preset').forEach(function(b){
+    b.addEventListener('click',function(){ inp.value=b.getAttribute('data-val'); inp.focus(); upd(); });
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,594 @@
+{% extends "base.html" %}
+{% block title %}Dashboard | Panel Merchant{% endblock %}
+{% block content %}
+<h1>Dashboard merchant</h1>
+<p class="lede">Isi data di bawah, lalu sambungkan nomor bot ke WhatsApp. Bot langsung membaca produk dari spreadsheet Anda.</p>
+
+<div style="margin-top:18px; display:flex; gap:10px; flex-wrap:wrap">
+  {% if trial_active %}
+    {% if akun_status == 'aktif' %}
+    <span class="badge badge-live">Langganan aktif sampai {{ masa_tanggal }}</span>
+    {% else %}
+    <span class="badge badge-live">Uji coba aktif sampai {{ masa_wib }}</span>
+    {% endif %}
+  {% else %}
+  <span class="badge badge-warn">Masa uji coba atau langganan sudah berakhir</span>
+  {% endif %}
+  <span class="badge" id="badge-wa">Status WhatsApp: <span id="badge-wa-teks">{{ wa.status }}</span></span>
+</div>
+
+{% if info %}<div class="ok-box" role="status" style="margin-top:20px">{{ info }}</div>{% endif %}
+{% if error %}<div class="danger-box" role="alert" style="margin-top:20px">{{ error }}</div>{% endif %}
+
+{% if not data_lengkap %}
+<div class="warn-box" style="margin-top:20px">
+  <strong>Data toko belum lengkap.</strong>
+  <div class="hint">Lengkapi sekarang supaya bot bisa mulai bekerja.</div>
+  <div class="actions"><a class="btn btn-primary" href="/mulai">Lanjutkan pengisian data</a></div>
+</div>
+{% endif %}
+
+{% if not trial_active %}
+<div class="danger-box" style="margin-top:20px">
+  <h2 style="font-size:1.15rem">Masa aktif Anda sudah berakhir</h2>
+  <p class="hint" style="margin-top:8px">Bot sudah berhenti menjawab pelanggan. Data toko, spreadsheet, dan riwayat pengaturan Anda tetap tersimpan.</p>
+  <div class="actions">
+    <a class="btn btn-primary" href="/langganan">Pilih paket untuk lanjut</a>
+    <a class="btn btn-ghost" href="/bantuan">Hubungi kami bila butuh bantuan</a>
+  </div>
+</div>
+{% endif %}
+
+<!-- kartu pemakaian -->
+<section class="card" style="margin-top:24px" aria-labelledby="judul-kuota">
+  <h2 id="judul-kuota">Pemakaian bulan ini</h2>
+  <p class="hint" style="margin-top:8px">Paket aktif: <b style="color:var(--fg)">{{ kuota.paket_nama or 'Free' }}</b></p>
+  {% if kuota.keadaan == 'habis' %}
+  <p style="margin-top:12px; color: var(--danger); font-weight: 600">Kuota balasan bot sudah habis.</p>
+  {% elif kuota.keadaan == 'kritis' or kuota.keadaan == 'awas' %}
+  <p style="margin-top:12px; color: var(--danger); font-weight: 600">Sisa kuota balasan bot tinggal {{ kuota.sisa }} dari {{ kuota.limit }}.</p>
+  {% endif %}
+
+  <p class="nomor-besar" style="margin-top:16px">Sisa kuota balasan bot: {{ kuota.sisa }} dari {{ kuota.limit }}</p>
+  <div class="bar-kuota {{ kuota.keadaan }}" role="img"
+       aria-label="Sisa kuota {{ kuota.persen_sisa }} persen">
+    <span style="width: {{ kuota.persen_sisa }}%"></span>
+  </div>
+  <div class="actions">
+    <a class="btn btn-ghost" href="/langganan">Naikkan paket</a>
+    <a class="btn btn-ghost" href="/langganan/riwayat">Lihat riwayat pembayaran</a>
+  </div>
+</section>
+
+<!-- PAYG saldo: di bawah sisa kuota, reuse token card/border/accent yang sama -->
+<section class="card" style="margin-top:18px" aria-labelledby="judul-payg">
+  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between">
+    <h2 id="judul-payg" style="display:flex;align-items:center;gap:10px">
+      <span aria-hidden="true" style="width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 16%,var(--card));border:1px solid color-mix(in srgb,var(--accent) 38%,var(--border))">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6H19a2 2 0 0 1 2 2v8a2.5 2.5 0 0 1-2.5 2.5H5.5A2.5 2.5 0 0 1 3 16v-7.5Z" stroke="var(--accent)" stroke-width="1.6"/><path d="M16.5 12a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6Z" stroke="var(--accent)" stroke-width="1.5"/><path d="M3 10.2h14" stroke="var(--border)" stroke-width="1.2"/></svg>
+      </span>
+      Saldo PAYG
+    </h2>
+    <span class="badge" style="font-family:'JetBrains Mono',monospace;font-size:11.5px;letter-spacing:.04em">Bayar per balasan</span>
+  </div>
+  <div style="margin-top:16px;display:grid;gap:14px">
+    <div style="display:grid;gap:4px">
+      <div class="hint" style="margin:0;font-size:12.5px;letter-spacing:.04em;text-transform:uppercase">Saldo tersedia</div>
+      <div class="mono" style="font-size:clamp(1.4rem,3vw,1.9rem);font-weight:700;letter-spacing:-0.03em;color:var(--fg)">{{ payg_saldo_tampil or 'Rp0' }}</div>
+      <div class="hint" style="margin:0">Dipakai otomatis kalau kuota paket habis. Tidak hangus tiap bulan.</div>
+    </div>
+    <dl style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0">
+      <div style="background:var(--card-2);border:1px solid var(--border);border-radius:12px;padding:12px 14px">
+        <dt class="hint" style="margin:0">Tarif saat ini</dt>
+        <dd class="mono" style="margin-top:4px;font-weight:600;font-size:15px;color:var(--fg)">Rp {{ payg_tarif or 500 }}/balasan</dd>
+        <dd class="hint" style="margin-top:4px">{{ payg_paket_label or 'Paket Free' }}</dd>
+      </div>
+      <div style="background:var(--card-2);border:1px solid var(--border);border-radius:12px;padding:12px 14px">
+        <dt class="hint" style="margin:0">Estimasi balasan</dt>
+        <dd class="mono" style="margin-top:4px;font-weight:600;font-size:15px;color:var(--fg)">{{ payg_estimasi if payg_estimasi is not none else 0 }} balasan</dd>
+        <dd class="hint" style="margin-top:4px">dari saldo saat ini</dd>
+      </div>
+    </dl>
+    {% if payg_saldo is defined and payg_saldo == 0 %}
+    <p class="hint" style="margin:0;padding:10px 12px;border-radius:10px;border:1px dashed var(--border);background:var(--card-2)">Saldo masih Rp0. Isi minimal Rp2.000 untuk mengaktifkan PAYG.</p>
+    {% endif %}
+  </div>
+  <div class="actions">
+    <a class="btn btn-primary" href="/payg/topup">Top-up PAYG</a>
+    <a class="btn btn-ghost" href="/langganan/riwayat">Riwayat PAYG</a>
+    <a class="btn btn-ghost" href="/langganan">Lihat paket</a>
+  </div>
+</section>
+
+<div class="grid grid-2" style="margin-top:26px">
+
+  <!-- ======== data merchant ======== -->
+  <section class="card" aria-labelledby="judul-merchant">
+    <h2 id="judul-merchant">Data merchant</h2>
+    <p class="hint" style="margin-top:6px">Data ini yang dipakai bot untuk identitas toko, tujuan pengalihan ke admin, dan sumber data produk.</p>
+
+    <div id="ringkasan-error" class="err-summary" role="alert" tabindex="-1" hidden>
+      <h2>Ada yang belum benar</h2>
+      <ul id="ringkasan-list"></ul>
+    </div>
+    <div id="ok-box" class="ok-box" role="status" hidden></div>
+
+    <form id="form-merchant" novalidate {% if not trial_active %}class="disabled"{% endif %}>
+      <div class="field">
+        <label for="nama_merchant">Nama merchant</label>
+        <input type="text" id="nama_merchant" name="nama_merchant" value="{{ saved.nama_toko or user.nama_merchant or '' }}"
+               placeholder="Contoh: Kopi Sidajaya" required {% if not trial_active %}disabled{% endif %}>
+        <div class="err-inline" id="err-nama" aria-live="polite"></div>
+      </div>
+      <div class="field">
+        <label for="nama_bot">Nama bot/CS</label>
+        <input type="text" id="nama_bot" name="nama_bot" value="{{ saved.nama_bot or '' }}"
+               placeholder="Contoh: Mina" maxlength="40" required {% if not trial_active %}disabled{% endif %}>
+        <div class="err-inline" id="err-namabot" aria-live="polite"></div>
+      </div>
+      <div class="field">
+        <label for="nomor_admin">Nomor admin</label>
+        <input type="text" id="nomor_admin" name="nomor_admin" value="{{ saved.admin_wa or user.nomor_admin or '' }}"
+               placeholder="081234567890" inputmode="numeric" required {% if not trial_active %}disabled{% endif %}>
+        <div class="err-inline" id="err-admin" aria-live="polite"></div>
+      </div>
+      <div class="field">
+        <label for="nomor_bot">Nomor bot</label>
+        <input type="text" id="nomor_bot" name="nomor_bot" value="{{ saved.session or user.nomor_bot or '' }}"
+               placeholder="081298765432" inputmode="numeric" required {% if not trial_active %}disabled{% endif %}>
+        <div class="err-inline" id="err-bot" aria-live="polite"></div>
+      </div>
+      <div class="field">
+        <label for="link_spreadsheet">Link spreadsheet produk</label>
+        <input type="url" id="link_spreadsheet" name="link_spreadsheet"
+               value="{{ 'https://docs.google.com/spreadsheets/d/' ~ saved.spreadsheet_id ~ '/edit' if saved.spreadsheet_id else '' }}"
+               placeholder="https://docs.google.com/spreadsheets/d/..." {% if not trial_active %}disabled{% endif %}>
+        <div class="err-inline" id="err-sheet" aria-live="polite"></div>
+      </div>
+      <div class="field">
+        <label for="prompt_custom">Prompt kustom bot (opsional)</label>
+        <textarea id="prompt_custom" name="prompt_custom" rows="6" maxlength="2000"
+               placeholder="Contoh: Sapa dengan hangat, sebut kakak. Bahasa santai khas warung kopi. Jangan pernah sebut harga sebelum ditanya."
+               {% if not trial_active %}disabled{% endif %}>{{ saved.prompt_custom or '' }}</textarea>
+        <p class="hint" style="margin-top:4px">Instruksi gaya khusus untuk bot toko ini (maks 2000 huruf). Kosong = pakai gaya bawaan. Aturan inti tetap berlaku: data &amp; harga wajib dari katalog, dilarang mengarang.</p>
+        <div class="err-inline" id="err-prompt" aria-live="polite"></div>
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary" type="submit" id="btn-simpan" {% if not trial_active %}disabled{% endif %}>Simpan data merchant</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- ======== koneksi whatsapp ======== -->
+  <section class="card" aria-labelledby="judul-wa">
+    <h2 id="judul-wa">Koneksi WhatsApp</h2>
+    <p class="hint" style="margin-top:6px">Sambungkan nomor bot dengan scan QR di bawah, atau minta kode sambung.</p>
+    <dl class="kv">
+      <dt>Sesi perangkat bot</dt><dd class="mono" id="sesi-nama">{{ saved.session or 'belum ada' }}</dd>
+      <dt>Status</dt>
+      <dd>
+        <span class="badge" id="wa-status">{{ wa.status }}</span>
+        {% if user.is_admin %}<span class="hint mono" style="margin-left:8px">{{ wa.status }}</span>{% endif %}
+      </dd>
+    </dl>
+
+    <div class="actions">
+      <button class="btn btn-primary" id="btn-mulai" {% if not saved.session or not trial_active %}disabled{% endif %}>Tampilkan QR</button>
+      <button class="btn btn-ghost" id="btn-pairing" {% if not saved.session or not trial_active %}disabled{% endif %}>Minta kode sambung</button>
+      <button class="btn btn-ghost" id="btn-refresh">Segarkan status</button>
+    </div>
+
+    <div class="qr-box" id="qr-box" hidden>
+      <img id="qr-img" alt="Scan QR ini dengan WhatsApp di ponsel" hidden>
+      <div id="qr-teks" class="hint">Menunggu pemindaian...</div>
+      <div class="hint">Buka WhatsApp di ponsel, masuk ke Pengaturan, pilih Perangkat Tertaut, lalu pilih Tautkan Perangkat. Arahkan kamera ke QR ini.</div>
+    </div>
+
+    <div class="qr-box" id="pairing-box" hidden>
+      <div class="hint">Kode sambung:</div>
+      <div class="pairing-code" id="pairing-code"></div>
+      <div class="hint">Di WhatsApp ponsel, buka Pengaturan, pilih Perangkat Tertaut, pilih Tautkan Perangkat, lalu pilih Tautkan dengan nomor telepon. Masukkan kode di atas.</div>
+      <div class="hint">Kode berlaku 1 menit. Bila kedaluwarsa, minta kode baru.</div>
+    </div>
+
+    <p class="foot-note">Bot baru aktif setelah status menjadi Tersambung. Sebelum itu, pesan pelanggan belum dibalas bot.</p>
+  </section>
+</div>
+
+</div>
+
+<!-- ALAMAT + KURIR -->
+<section class="card" style="margin-top:18px" id="alamat-card" aria-labelledby="judul-alamat">
+  <h2 id="judul-alamat">Alamat</h2>
+  <p class="hint" style="margin-top:6px">Alamat usaha / lokasi. Dipakai sebagai asal pengiriman untuk hitung ongkir (jika isi kurir di bawah).</p>
+  <div id="alamat-ok" class="ok-box" role="status" hidden></div>
+  <div id="alamat-err" class="danger-box" role="alert" hidden></div>
+  <form id="form-alamat" novalidate>
+    <div class="grid grid-2" style="gap:14px">
+      <div class="field" style="grid-column:1/-1">
+        <label for="alamat_jalan">Jalan / detail alamat</label>
+        <input type="text" id="alamat_jalan" placeholder="Jl. Merdeka No 12 RT03/RW02" maxlength="500">
+      </div>
+      <div class="field">
+        <label for="alamat_kelurahan">Kelurahan / Desa</label>
+        <input type="text" id="alamat_kelurahan" placeholder="Cempaka" maxlength="100">
+      </div>
+      <div class="field">
+        <label for="alamat_kecamatan">Kecamatan</label>
+        <input type="text" id="alamat_kecamatan" placeholder="Kiaracondong" maxlength="100" autocomplete="off">
+        <div id="alamat-cari-list" style="display:none; border:1px solid var(--border); border-radius:10px; margin-top:6px; max-height:220px; overflow:auto; background:var(--card)"></div>
+        <div class="hint" style="margin-top:4px" id="alamat-origin-hint"></div>
+      </div>
+      <div class="field">
+        <label for="alamat_kota">Kabupaten / Kota</label>
+        <input type="text" id="alamat_kota" placeholder="Bandung" maxlength="100">
+      </div>
+      <div class="field">
+        <label for="alamat_provinsi">Provinsi</label>
+        <input type="text" id="alamat_provinsi" placeholder="Jawa Barat" maxlength="100">
+      </div>
+      <div class="field">
+        <label for="alamat_kodepos">Kode pos</label>
+        <input type="text" id="alamat_kodepos" placeholder="40281" inputmode="numeric" maxlength="10">
+      </div>
+      <div class="field" style="grid-column:1/-1">
+        <label for="alamat_catatan">Catatan lokasi (opsional)</label>
+        <input type="text" id="alamat_catatan" placeholder="Sebelah apotek Kimia Farma" maxlength="500">
+      </div>
+    </div>
+    <input type="hidden" id="rajaongkir_origin_id">
+    <input type="hidden" id="rajaongkir_origin_label">
+    <div class="field" style="margin-top:14px">
+      <label>Kurir <span class="hint" style="font-weight:400">opsional untuk hitung ongkir</span></label>
+      <div id="kurir-grid" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; margin-top:8px"></div>
+      <div class="hint" style="margin-top:6px">Pilih manual. Hanya kurir yang dicentang yang dipakai hitung ongkir (list dari RajaOngkir). Kosong = default JNE, J&T, SiCepat.</div>
+    </div>
+    <div class="actions">
+      <button class="btn btn-primary" type="submit" id="btn-alamat-simpan">Simpan alamat</button>
+      <span class="hint" id="alamat-hint" style="margin-left:10px"></span>
+    </div>
+  </form>
+</section>
+
+
+<!-- ======== PENGATURAN KASIR MVP ======== -->
+<section class="card" style="margin-top:26px" id="kasir-card" aria-labelledby="judul-kasir">
+  <h2 id="judul-kasir">Pengaturan Kasir</h2>
+  <p class="hint" style="margin-top:6px">Rekening tujuan transfer dan nomor admin WA untuk konfirmasi pesanan. Bot akan menampilkan info ini ke pembeli saat checkout.</p>
+  <div id="kasir-ok" class="ok-box" role="status" hidden></div>
+  <div id="kasir-err" class="danger-box" role="alert" hidden></div>
+  <form id="form-kasir" novalidate>
+    <div class="grid grid-2" style="gap:14px">
+      <div class="field">
+        <label for="kasir-bank">Bank</label>
+        <input type="text" id="kasir-bank" placeholder="BCA / BRI / Mandiri" maxlength="60">
+      </div>
+      <div class="field">
+        <label for="kasir-norek">Nomor rekening</label>
+        <input type="text" id="kasir-norek" placeholder="1234567890" inputmode="numeric" maxlength="30">
+      </div>
+      <div class="field">
+        <label for="kasir-an">Atas nama</label>
+        <input type="text" id="kasir-an" placeholder="Nama pemilik rekening" maxlength="80">
+      </div>
+      <div class="field">
+        <label for="kasir-admin">Nomor admin WA (untuk notifikasi pesanan)</label>
+        <input type="text" id="kasir-admin" placeholder="081234567890" inputmode="numeric" maxlength="20">
+        <div class="hint" style="margin-top:4px">Kosongkan bila sama dengan nomor admin di atas.</div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn btn-primary" type="submit" id="btn-kasir-simpan">Simpan pengaturan kasir</button>
+      <span class="hint" id="kasir-hint" style="margin-left:10px"></span>
+    </div>
+  </form>
+</section>
+
+<script>
+(function () {
+  var terdaftar = {{ 'true' if saved.session else 'false' }};
+  var poll = null;
+
+  var LABEL_STATUS = {
+    'WORKING': 'Tersambung',
+    'SCAN_QR': 'Menunggu dipindai',
+    'STARTING': 'Sedang menyiapkan',
+    'FAILED': 'Terputus',
+    'ERROR': 'Terputus',
+    'STOPPED': 'Tidak aktif',
+    'UNKNOWN': 'Sedang memeriksa',
+    'BELUM_DIBUAT': 'Belum tersambung'
+  };
+
+  function tampilError(pesan) {
+    var box = document.getElementById('ringkasan-error');
+    document.getElementById('ringkasan-list').innerHTML = '<li>' + pesan + '</li>';
+    box.hidden = false; box.focus();
+    document.getElementById('ok-box').hidden = true;
+  }
+  function tampilOk(pesan) {
+    var box = document.getElementById('ok-box');
+    box.textContent = pesan; box.hidden = false;
+    document.getElementById('ringkasan-error').hidden = true;
+  }
+  function setBadge(status) {
+    var teks = LABEL_STATUS[status] || status;
+    var b = document.getElementById('wa-status');
+    b.textContent = teks;
+    b.className = 'badge' + (status === 'WORKING' ? ' badge-live' : (status === 'FAILED' || status === 'ERROR' ? ' badge-warn' : ''));
+    document.getElementById('badge-wa-teks').textContent = teks;
+    if ({{ 'true' if user.is_admin else 'false' }}) {
+      var kecil = document.querySelector('#judul-wa') && document.querySelector('.kv .hint.mono');
+      if (kecil) kecil.textContent = status;
+    }
+  }
+
+  // ---- form merchant: validasi inline + ringkasan error ----
+  var f = document.getElementById('form-merchant');
+  function val(id, errId, uji, pesan) {
+    var el = document.getElementById(id), out = document.getElementById(errId);
+    var ok = uji(el.value.trim());
+    el.setAttribute('aria-invalid', ok ? 'false' : 'true');
+    out.textContent = ok ? '' : pesan;
+    return ok;
+  }
+  var angka = function (v) { return /^6?\d{9,15}$/.test(v.replace(/\D/g, '')); };
+  var rules = [
+    ['nama_merchant', 'err-nama', function (v) { return v.length >= 2; }, 'Nama merchant minimal 2 huruf.'],
+    ['nama_bot', 'err-namabot', function (v) { return v.length >= 2; }, 'Nama bot/CS minimal 2 huruf (contoh: Mina).'],
+    ['nomor_admin', 'err-admin', angka, 'Nomor admin tidak valid (contoh: 081234567890).'],
+    ['nomor_bot', 'err-bot', angka, 'Nomor bot tidak valid (contoh: 081234567890).'],
+    ['link_spreadsheet', 'err-sheet', function (v) { return /spreadsheets\/d\/[A-Za-z0-9_-]{10,}/.test(v) || /^[A-Za-z0-9_-]{10,}$/.test(v); }, 'Harus URL Google Sheets atau ID spreadsheet.']
+  ];
+  rules.forEach(function (r) {
+    var el = document.getElementById(r[0]);
+    if (el) el.addEventListener('blur', function () { val(r[0], r[1], r[2], r[3]); });
+  });
+
+  if (f) f.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var admin = document.getElementById('nomor_admin').value.replace(/\D/g, '');
+    var bot = document.getElementById('nomor_bot').value.replace(/\D/g, '');
+    var ok = rules.map(function (r) { return val(r[0], r[1], r[2], r[3]); }).every(Boolean);
+    if (ok && admin && bot && admin === bot) {
+      document.getElementById('err-bot').textContent = 'Nomor bot tidak boleh sama dengan nomor admin.';
+      document.getElementById('nomor_bot').setAttribute('aria-invalid', 'true');
+      ok = false;
+    }
+    if (!ok) { tampilError('Periksa kembali isian yang ditandai merah.'); return; }
+    var btn = document.getElementById('btn-simpan');
+    btn.disabled = true; btn.textContent = 'Menyimpan...';
+    fetch('/merchant', { method: 'POST', body: new FormData(f) })
+      .then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); })
+      .then(function (out) {
+        btn.disabled = false; btn.textContent = 'Simpan data merchant';
+        if (out.j.ok) {
+          tampilOk(out.j.message);
+          document.getElementById('sesi-nama').textContent = out.j.data.session;
+          document.getElementById('btn-mulai').disabled = false;
+          document.getElementById('btn-pairing').disabled = false;
+          terdaftar = true;
+          cekStatus();
+        } else {
+          tampilError(out.j.error || 'Gagal menyimpan.');
+        }
+      })
+      .catch(function () {
+        btn.disabled = false; btn.textContent = 'Simpan data merchant';
+        tampilError('Tidak tersambung ke server. Periksa koneksi internet Anda, lalu coba lagi.');
+      });
+  });
+
+  // ---- status WA ----
+  function cekStatus() {
+    fetch('/wa/status').then(function (r) { return r.json(); })
+      .then(function (j) { setBadge(j.status || 'UNKNOWN'); })
+      .catch(function () {});
+  }
+  document.getElementById('btn-refresh').addEventListener('click', cekStatus);
+
+  document.getElementById('btn-mulai').addEventListener('click', function () {
+    var b = this; b.disabled = true; b.textContent = 'Menyiapkan...';
+    fetch('/wa/start', { method: 'POST' }).then(function (r) { return r.json(); })
+      .then(function (j) {
+        b.disabled = false; b.textContent = 'Tampilkan QR';
+        if (!j.ok) {
+          tampilError('Belum bisa membuat sesi perangkat bot. Pastikan nomor bot sudah tersimpan, lalu coba lagi.');
+          return;
+        }
+        tampilOk('QR siap dipindai.');
+        var box = document.getElementById('qr-box');
+        box.hidden = false;
+        var img = document.getElementById('qr-img');
+        img.src = '/wa/qr?format=image&t=' + Date.now();
+        img.hidden = false;
+        document.getElementById('qr-teks').textContent = 'Menunggu pemindaian...';
+        mulaiPolling();
+      })
+      .catch(function () {
+        b.disabled = false; b.textContent = 'Tampilkan QR';
+        tampilError('Layanan penghubung WhatsApp sedang tidak terjangkau. Coba lagi beberapa saat.');
+      });
+  });
+
+  document.getElementById('btn-pairing').addEventListener('click', function () {
+    var b = this; b.disabled = true; b.textContent = 'Meminta kode...';
+    var form = new FormData();
+    var sesi = (document.getElementById('sesi-nama') || {}).textContent || '';
+    form.append('phone', sesi.trim());
+    fetch('/wa/pairing', { method: 'POST', body: form }).then(function (r) { return r.json(); })
+      .then(function (j) {
+        b.disabled = false; b.textContent = 'Minta kode sambung';
+        if (!j.ok) {
+          tampilError(j.error || 'Belum bisa membuat kode sambung. Coba lagi.');
+          return;
+        }
+        var box = document.getElementById('pairing-box');
+        box.hidden = false;
+        var kode = (j.body && j.body.code) || JSON.stringify(j.body);
+        document.getElementById('pairing-code').textContent = kode;
+        tampilOk('Masukkan kode di atas di WhatsApp ponsel.');
+      })
+      .catch(function () { b.disabled = false; b.textContent = 'Minta kode sambung'; tampilError('Layanan penghubung WhatsApp sedang tidak terjangkau. Coba lagi beberapa saat.'); });
+  });
+
+  function mulaiPolling() {
+    if (poll) clearInterval(poll);
+    poll = setInterval(function () {
+      fetch('/wa/status').then(function (r) { return r.json(); })
+        .then(function (j) {
+          setBadge(j.status || 'UNKNOWN');
+          if (j.status === 'WORKING') {
+            clearInterval(poll);
+            document.getElementById('qr-box').hidden = true;
+            tampilOk('WhatsApp tersambung. Bot sudah aktif dan siap melayani pelanggan.');
+          }
+        })
+        .catch(function () {});
+    }, 5000);
+  }
+
+  // ---- alamat & kurir ----
+  var alamatDebounce=null;
+  function renderKurirGrid(couriers, selected){
+    var grid=document.getElementById('kurir-grid');
+    if(!grid) return;
+    grid.innerHTML='';
+    (couriers||[]).forEach(function(c){
+      var id='kurir-'+c.code;
+      var lab=document.createElement('label');
+      lab.style.cssText='display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--card-2);cursor:pointer;font-size:13px';
+      var cb=document.createElement('input');
+      cb.type='checkbox'; cb.value=c.code; cb.id=id;
+      cb.checked=(selected||[]).indexOf(c.code)!==-1;
+      lab.appendChild(cb);
+      var span=document.createElement('span'); span.textContent=c.label+' ('+c.code+')';
+      lab.appendChild(span);
+      grid.appendChild(lab);
+    });
+  }
+  function loadAlamat(){
+    fetch('/api/merchant/alamat').then(function(r){return r.json();}).then(function(j){
+      if(!j.ok||!j.data) return;
+      var d=j.data;
+      document.getElementById('alamat_jalan').value=d.alamat_jalan||'';
+      document.getElementById('alamat_kelurahan').value=d.alamat_kelurahan||'';
+      document.getElementById('alamat_kecamatan').value=d.alamat_kecamatan||'';
+      document.getElementById('alamat_kota').value=d.alamat_kota||'';
+      document.getElementById('alamat_provinsi').value=d.alamat_provinsi||'';
+      document.getElementById('alamat_kodepos').value=d.alamat_kodepos||'';
+      document.getElementById('alamat_catatan').value=d.alamat_catatan||'';
+      document.getElementById('rajaongkir_origin_id').value=d.rajaongkir_origin_id||'';
+      document.getElementById('rajaongkir_origin_label').value=d.rajaongkir_origin_label||'';
+      var hint=document.getElementById('alamat-origin-hint');
+      if(d.rajaongkir_origin_label) hint.textContent='Asal ongkir: '+d.rajaongkir_origin_label+' (ID '+d.rajaongkir_origin_id+')';
+      else if((d.alamat_kecamatan||d.alamat_kota)) hint.textContent='Ketik kecamatan lalu pilih dari daftar untuk mengunci titik asal ongkir.';
+      renderKurirGrid(d.couriers||[], d.kurir_pilihan||[]);
+    }).catch(function(){});
+  }
+  function cariAlamat(q){
+    var list=document.getElementById('alamat-cari-list');
+    if(!q || q.trim().length<2){ list.style.display='none'; list.innerHTML=''; return; }
+    fetch('/api/rajaongkir/search?q='+encodeURIComponent(q)+'&limit=8').then(function(r){return r.json().then(function(j){return {s:r.status,j:j};});}).then(function(out){
+      if(!out.j.ok){ list.style.display='none'; return; }
+      var data=out.j.data||[];
+      if(!data.length){ list.style.display='none'; return; }
+      list.innerHTML='';
+      data.forEach(function(it){
+        var div=document.createElement('div');
+        div.style.cssText='padding:8px 12px;cursor:pointer;border-bottom:1px solid var(--border);font-size:13px';
+        div.textContent=it.label;
+        div.addEventListener('click', function(){
+          document.getElementById('alamat_kecamatan').value=it.district||'';
+          document.getElementById('alamat_kota').value=it.city||'';
+          document.getElementById('alamat_provinsi').value=it.province||'';
+          document.getElementById('alamat_kelurahan').value=it.subdistrict||'';
+          document.getElementById('alamat_kodepos').value=it.zip_code||'';
+          document.getElementById('rajaongkir_origin_id').value=it.id||'';
+          document.getElementById('rajaongkir_origin_label').value=it.label||'';
+          document.getElementById('alamat-origin-hint').textContent='Asal ongkir: '+it.label+' (ID '+it.id+')';
+          list.style.display='none'; list.innerHTML='';
+        });
+        list.appendChild(div);
+      });
+      list.style.display='block';
+    }).catch(function(){});
+  }
+  var elKec=document.getElementById('alamat_kecamatan');
+  if(elKec){
+    elKec.addEventListener('input', function(){
+      clearTimeout(alamatDebounce);
+      var v=this.value;
+      alamatDebounce=setTimeout(function(){ cariAlamat(v); }, 450);
+    });
+    elKec.addEventListener('blur', function(){ setTimeout(function(){ var l=document.getElementById('alamat-cari-list'); if(l) l.style.display='none'; }, 300); });
+    elKec.addEventListener('focus', function(){ if(this.value.trim().length>=2) cariAlamat(this.value); });
+  }
+  var fAlamat=document.getElementById('form-alamat');
+  if(fAlamat){
+    fAlamat.addEventListener('submit', function(e){
+      e.preventDefault();
+      var btn=document.getElementById('btn-alamat-simpan');
+      btn.disabled=true; btn.textContent='Menyimpan...';
+      document.getElementById('alamat-ok').hidden=true; document.getElementById('alamat-err').hidden=true;
+      var kurirPilihan=[];
+      document.querySelectorAll('#kurir-grid input[type=checkbox]:checked').forEach(function(cb){ kurirPilihan.push(cb.value); });
+      fetch('/api/merchant/alamat', {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({
+        alamat_jalan: document.getElementById('alamat_jalan').value,
+        alamat_kelurahan: document.getElementById('alamat_kelurahan').value,
+        alamat_kecamatan: document.getElementById('alamat_kecamatan').value,
+        alamat_kota: document.getElementById('alamat_kota').value,
+        alamat_provinsi: document.getElementById('alamat_provinsi').value,
+        alamat_kodepos: document.getElementById('alamat_kodepos').value,
+        alamat_catatan: document.getElementById('alamat_catatan').value,
+        rajaongkir_origin_id: document.getElementById('rajaongkir_origin_id').value,
+        rajaongkir_origin_label: document.getElementById('rajaongkir_origin_label').value,
+        kurir_pilihan: kurirPilihan
+      })}).then(function(r){return r.json().then(function(j){return {s:r.status,j:j};});}).then(function(out){
+        btn.disabled=false; btn.textContent='Simpan alamat';
+        if(out.j.ok){ var b=document.getElementById('alamat-ok'); b.textContent=out.j.message||'Tersimpan.'; b.hidden=false; }
+        else { var b=document.getElementById('alamat-err'); b.textContent=out.j.error||'Gagal menyimpan.'; b.hidden=false; }
+      }).catch(function(){ btn.disabled=false; btn.textContent='Simpan alamat'; var b=document.getElementById('alamat-err'); b.textContent='Tidak tersambung ke server.'; b.hidden=false; });
+    });
+  }
+  loadAlamat();
+
+
+  // ---- kasir settings ----
+  function loadKasir(){
+    fetch('/api/merchant/cashier-settings').then(function(r){return r.json();}).then(function(j){
+      if(j.ok && j.data){
+        document.getElementById('kasir-bank').value = j.data.rekening_bank || '';
+        document.getElementById('kasir-norek').value = j.data.rekening_norek || '';
+        document.getElementById('kasir-an').value = j.data.rekening_an || '';
+        document.getElementById('kasir-admin').value = j.data.admin_chat_id || '';
+      }
+    }).catch(function(){});
+  }
+  var fKasir = document.getElementById('form-kasir');
+  if(fKasir){
+    fKasir.addEventListener('submit', function(e){
+      e.preventDefault();
+      var btn = document.getElementById('btn-kasir-simpan');
+      btn.disabled=true; btn.textContent='Menyimpan...';
+      document.getElementById('kasir-ok').hidden=true; document.getElementById('kasir-err').hidden=true;
+      fetch('/api/merchant/cashier-settings', {method:'PUT', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({
+          rekening_bank: document.getElementById('kasir-bank').value,
+          rekening_norek: document.getElementById('kasir-norek').value,
+          rekening_an: document.getElementById('kasir-an').value,
+          admin_chat_id: document.getElementById('kasir-admin').value
+        })}).then(function(r){return r.json().then(function(j){return {s:r.status,j:j};});}).then(function(out){
+        btn.disabled=false; btn.textContent='Simpan pengaturan kasir';
+        if(out.j.ok){ var b=document.getElementById('kasir-ok'); b.textContent=out.j.message||'Tersimpan.'; b.hidden=false; }
+        else { var b=document.getElementById('kasir-err'); b.textContent=out.j.error||'Gagal menyimpan.'; b.hidden=false; }
+      }).catch(function(){ btn.disabled=false; btn.textContent='Simpan pengaturan kasir'; var b=document.getElementById('kasir-err'); b.textContent='Tidak tersambung ke server.'; b.hidden=false; });
+    });
+  }
+
+  loadKasir();
+
+  if (terdaftar) { cekStatus(); }
+})();
+</script>
+{% endblock %}

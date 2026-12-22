@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Pengaturan | CSku{% endblock %}
+{% block content %}
+<h1>Pengaturan</h1>
+<p class="lede">Ganti password dan nomor bot Anda di sini.</p>
+
+{% if error %}<div class="danger-box" role="alert" style="margin-top:20px">{{ error }}</div>{% endif %}
+{% if info %}<div class="ok-box" role="status" style="margin-top:20px">{{ info }}</div>{% endif %}
+
+<div class="grid grid-2" style="margin-top:26px">
+  <section class="card" aria-labelledby="judul-password">
+    <h2 id="judul-password">Ganti password</h2>
+    <form method="post" action="/pengaturan/password" id="form-password" novalidate>
+      <div class="field">
+        <label for="password_lama">Password lama</label>
+        <input type="password" id="password_lama" name="password_lama" autocomplete="current-password" required>
+        <div class="err-inline" id="err-lama" aria-live="polite"></div>
+      </div>
+      <div class="field">
+        <label for="password_baru">Password baru</label>
+        <input type="password" id="password_baru" name="password_baru" autocomplete="new-password" required>
+        <div class="hint">Minimal 8 karakter.</div>
+        <div class="err-inline" id="err-baru" aria-live="polite"></div>
+      </div>
+      <div class="field">
+        <label for="ulangi_password">Ulangi password baru</label>
+        <input type="password" id="ulangi_password" name="ulangi_password" autocomplete="new-password" required>
+        <div class="err-inline" id="err-ulangi" aria-live="polite"></div>
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary" type="submit" id="btn-password">Simpan password</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card" aria-labelledby="judul-nomor">
+    <h2 id="judul-nomor">Ganti nomor bot</h2>
+    <p class="hint" style="margin-top:6px">Nomor bot yang lama akan diputus, dan bot harus disambungkan ulang dengan nomor baru.</p>
+    <dl class="kv">
+      <dt>Nomor bot sekarang</dt><dd class="mono">{{ nomor_bot or 'belum ada' }}</dd>
+      <dt>Nomor admin</dt><dd class="mono">{{ nomor_admin or 'belum ada' }}</dd>
+    </dl>
+    <form method="post" action="/pengaturan/nomor-bot" id="form-nomor" novalidate>
+      <div class="field">
+        <label for="nomor_bot_baru">Nomor bot baru</label>
+        <input type="text" id="nomor_bot_baru" name="nomor_bot_baru" placeholder="081298765999" inputmode="numeric" required>
+        <div class="err-inline" id="err-nomor" aria-live="polite"></div>
+      </div>
+      <input type="hidden" name="konfirmasi_putus" id="konfirmasi_putus" value="">
+      <div class="actions">
+        <button class="btn btn-primary" type="submit" id="btn-ganti-nomor">Lanjut ganti nomor</button>
+      </div>
+    </form>
+    <p class="foot-note">Nomor lama tidak bisa dipulihkan otomatis. Bila salah, ulangi proses ini untuk kembali ke nomor lama.</p>
+  </section>
+</div>
+
+<script>
+(function () {
+  function buatDialog(judul, isi, tombolYa, tombolBatal, onYa) {
+    var latar = document.createElement('div');
+    latar.className = 'dialog-latar';
+    latar.innerHTML =
+      '<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="judul-dialog">' +
+      '<h2 id="judul-dialog">' + judul + '</h2><p>' + isi + '</p>' +
+      '<div class="actions">' +
+      '<button class="btn btn-primary" type="button" id="ya-dialog">' + tombolYa + '</button>' +
+      '<button class="btn btn-ghost" type="button" id="batal-dialog">' + tombolBatal + '</button>' +
+      '</div></div>';
+    document.body.appendChild(latar);
+    var ya = latar.querySelector('#ya-dialog');
+    ya.focus();
+    latar.querySelector('#batal-dialog').addEventListener('click', function () {
+      document.body.removeChild(latar);
+    });
+    ya.addEventListener('click', function () {
+      document.body.removeChild(latar);
+      onYa();
+    });
+  }
+
+  // ganti password: validasi inline
+  var fp = document.getElementById('form-password');
+  fp.addEventListener('submit', function (e) {
+    var lama = document.getElementById('password_lama');
+    var baru = document.getElementById('password_baru');
+    var ulangi = document.getElementById('ulangi_password');
+    var pesan = '';
+    if (!lama.value) { pesan = 'Password lama tidak cocok.'; }
+    else if (baru.value.length < 8) { pesan = 'Password baru minimal 8 karakter.'; }
+    else if (baru.value !== ulangi.value) { pesan = 'Konfirmasi password tidak sama.'; }
+    if (pesan) {
+      e.preventDefault();
+      var box = document.createElement('div');
+      box.className = 'err-summary';
+      box.setAttribute('role', 'alert');
+      box.tabIndex = -1;
+      box.innerHTML = '<h2>Ada yang belum benar</h2><p>' + pesan + '</p>';
+      var lamaBox = fp.parentNode.querySelector('.err-summary');
+      if (lamaBox) lamaBox.parentNode.removeChild(lamaBox);
+      fp.parentNode.insertBefore(box, fp);
+      box.focus();
+    } else {
+      var b = document.getElementById('btn-password');
+      b.disabled = true; b.textContent = 'Menyimpan...';
+    }
+  });
+
+  // ganti nomor bot: dua kali konfirmasi
+  var fn = document.getElementById('form-nomor');
+  var nomorLama = '{{ nomor_bot }}';
+  fn.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var input = document.getElementById('nomor_bot_baru');
+    var err = document.getElementById('err-nomor');
+    var baru = input.value.replace(/\D/g, '');
+    var ok = baru.length >= 9;
+    if (ok && nomorLama && baru === nomorLama.replace(/\D/g, '')) {
+      err.textContent = 'Nomor bot baru tidak boleh sama dengan nomor bot yang lama.';
+      ok = false;
+    } else if (ok && '{{ nomor_admin }}' && baru === '{{ nomor_admin }}'.replace(/\D/g, '')) {
+      err.textContent = 'Nomor bot baru tidak boleh sama dengan nomor admin.';
+      ok = false;
+    } else {
+      err.textContent = ok ? '' : 'Nomor bot tidak valid (contoh: 081234567890).';
+    }
+    input.setAttribute('aria-invalid', ok ? 'false' : 'true');
+    if (!ok) return;
+
+    buatDialog('Ganti nomor bot?',
+      'Nomor bot yang lama akan diputus, dan bot harus disambungkan ulang dengan nomor baru. Selama proses ini, pelanggan tidak dibalas otomatis.',
+      'Lanjut ganti nomor', 'Batal',
+      function () {
+        buatDialog('Putuskan nomor lama?',
+          'Kami akan memutus koneksi nomor ' + nomorLama + '. Pastikan nomor itu sudah tidak dipakai untuk melayani pelanggan.',
+          'Putuskan dan lanjutkan', 'Batal',
+          function () {
+            document.getElementById('konfirmasi_putus').value = nomorLama;
+            fn.submit();
+          });
+      });
+  });
+})();
+</script>
+{% endblock %}

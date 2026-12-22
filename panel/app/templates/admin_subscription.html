@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Biaya langganan | Admin{% endblock %}
+{% block content %}
+<h1>Biaya langganan</h1>
+<p class="lede">Atur harga yang tampil di halaman depan dan dipakai saat memperpanjang langganan pengguna.</p>
+
+<div style="margin-top:18px; display:flex; gap:10px; flex-wrap:wrap">
+  <a class="btn btn-ghost" href="/admin/users">Pengguna</a>
+  <a class="btn btn-ghost" href="/admin/subscription">Biaya langganan</a>
+  <a class="btn btn-ghost" href="/dashboard">Ke dashboard saya</a>
+</div>
+
+<div class="grid grid-2" style="margin-top:26px">
+  <section class="card">
+    <h2>Pengaturan harga</h2>
+    <div id="ringkasan-error" class="err-summary" role="alert" tabindex="-1" hidden>
+      <h2>Ada yang belum benar</h2>
+      <ul id="ringkasan-list"></ul>
+    </div>
+    <div id="ok-box" class="ok-box" role="status" hidden></div>
+
+    <form id="form-harga">
+      <div class="field">
+        <label for="nama_paket">Nama paket</label>
+        <input type="text" id="nama_paket" name="nama_paket" value="{{ s.nama_paket }}">
+      </div>
+      <div class="field">
+        <label for="harga_langganan">Harga langganan</label>
+        <input type="text" id="harga_langganan" name="harga_langganan" value="{{ s.harga_langganan }}" inputmode="numeric">
+        <div class="hint">Dalam rupiah, tanpa titik. Contoh: 50000.</div>
+        <div class="err-inline" id="err-harga" aria-live="polite"></div>
+      </div>
+      <div class="field">
+        <label for="masa_langganan_hari">Masa berlaku (hari)</label>
+        <input type="text" id="masa_langganan_hari" name="masa_langganan_hari" value="{{ s.masa_langganan_hari }}" inputmode="numeric">
+        <div class="err-inline" id="err-masa" aria-live="polite"></div>
+      </div>
+      <div class="field">
+        <label for="mata_uang">Mata uang</label>
+        <input type="text" id="mata_uang" name="mata_uang" value="{{ s.mata_uang }}" maxlength="6">
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary" type="submit" id="btn-harga">Simpan pengaturan</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Pratinjau di halaman depan</h2>
+    <p class="hint" style="margin-top:6px">Tampilan bagian harga untuk pengunjung.</p>
+    <div style="margin-top:18px; background:var(--primary); color:var(--fg); border-radius:var(--radius); padding:26px">
+      <div id="pv-nama" style="font-size:0.95rem">{{ s.nama_paket }}</div>
+      <div id="pv-harga" class="mono" style="font-size:2.1rem; letter-spacing:-0.02em; margin-top:8px">{{ s.mata_uang }} {{ s.harga }}</div>
+      <div id="pv-masa" style="color:color-mix(in srgb, var(--fg) 70%, transparent); font-size:0.93rem">per {{ s.masa_langganan_hari }} hari, untuk satu nomor bot</div>
+    </div>
+    <p class="foot-note">Perubahan harga langsung tampil di halaman depan setelah disimpan. Harga juga muncul di halaman detail akun pengguna sebagai acuan perpanjangan.</p>
+  </section>
+</div>
+
+<script>
+(function () {
+  function tampilError(pesan) {
+    var box = document.getElementById('ringkasan-error');
+    document.getElementById('ringkasan-list').innerHTML = '<li>' + pesan + '</li>';
+    box.hidden = false; box.focus();
+    document.getElementById('ok-box').hidden = true;
+  }
+  function tampilOk(pesan) {
+    var box = document.getElementById('ok-box');
+    box.textContent = pesan; box.hidden = false;
+    document.getElementById('ringkasan-error').hidden = true;
+  }
+  function angka(el, out, pesan) {
+    var ok = /^\d+$/.test(el.value.trim());
+    el.setAttribute('aria-invalid', ok ? 'false' : 'true');
+    out.textContent = ok ? '' : pesan;
+    return ok;
+  }
+  var h = document.getElementById('harga_langganan'), m = document.getElementById('masa_langganan_hari');
+  h.addEventListener('blur', function () { angka(h, document.getElementById('err-harga'), 'Harga harus angka tanpa titik.'); });
+  m.addEventListener('blur', function () { angka(m, document.getElementById('err-masa'), 'Masa berlaku harus angka.'); });
+
+  function pratinjau() {
+    document.getElementById('pv-nama').textContent = document.getElementById('nama_paket').value;
+    document.getElementById('pv-harga').textContent = document.getElementById('mata_uang').value + ' ' + Number(h.value || 0).toLocaleString('id-ID');
+    document.getElementById('pv-masa').textContent = 'per ' + (m.value || '0') + ' hari, untuk satu nomor bot';
+  }
+  ['nama_paket', 'harga_langganan', 'masa_langganan_hari', 'mata_uang'].forEach(function (id) {
+    document.getElementById(id).addEventListener('input', pratinjau);
+  });
+
+  document.getElementById('form-harga').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var ok1 = angka(h, document.getElementById('err-harga'), 'Harga harus angka tanpa titik.');
+    var ok2 = angka(m, document.getElementById('err-masa'), 'Masa berlaku harus angka.');
+    if (!ok1 || !ok2) { tampilError('Periksa kembali isian yang ditandai merah.'); return; }
+    var btn = document.getElementById('btn-harga');
+    btn.disabled = true; btn.textContent = 'Menyimpan...';
+    fetch('/admin/subscription', { method: 'POST', body: new FormData(this) })
+      .then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); })
+      .then(function (out) {
+        btn.disabled = false; btn.textContent = 'Simpan pengaturan';
+        if (out.j.ok) { tampilOk(out.j.message); }
+        else { tampilError(out.j.error || 'Gagal menyimpan.'); }
+      })
+      .catch(function () { btn.disabled = false; tampilError('Tidak tersambung ke server.'); });
+  });
+})();
+</script>
+{% endblock %}

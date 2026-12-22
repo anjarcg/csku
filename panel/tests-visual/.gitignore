@@ -1,0 +1,13 @@
+# hasil & bahan sementara yang dibuat saat menjalankan harness
+out/
+app/
+requirements-panel.txt
+_creds.env
+.vendor-axe
+results.json
+report.html
+index.html
+summary.json
+server.log
+*.pyc
+__pycache__/

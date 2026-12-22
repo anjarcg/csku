@@ -1,0 +1,5 @@
+# Harness uji visual panel umkmku — dijalankan di dalam image
+# mcr.microsoft.com/playwright/python (Chromium + deps sudah terpasang).
+# playwright==1.48.0 cocok dengan image v1.48.0-jammy.
+playwright==1.48.0
+pytest==8.3.3

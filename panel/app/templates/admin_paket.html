@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}Biaya paket | Admin{% endblock %}
+{% block content %}
+<h1>Biaya paket</h1>
+<p class="lede">Atur harga dan jumlah balasan bot untuk setiap paket.</p>
+
+<div style="margin-top:18px; display:flex; gap:10px; flex-wrap:wrap">
+  <a class="btn btn-ghost" href="/admin/users">Pengguna</a>
+  <a class="btn btn-ghost" href="/admin/paket">Biaya paket</a>
+  <a class="btn btn-ghost" href="/admin/pembayaran">Pembayaran</a>
+  <a class="btn btn-ghost" href="/dashboard">Ke dashboard saya</a>
+</div>
+
+{% if info %}<div class="ok-box" role="status" style="margin-top:20px">{{ info }}</div>{% endif %}
+
+<section class="card" style="margin-top:24px" aria-labelledby="judul-daftar">
+  <h2 id="judul-daftar">Daftar paket</h2>
+  <div class="tabel-wrap">
+    <table class="tabel">
+      <thead>
+        <tr><th>Nama paket</th><th>Harga</th><th>Masa berlaku (hari)</th><th>Kuota balasan bot</th><th>Tampil</th></tr>
+      </thead>
+      <tbody>
+        {% for p in paket_list %}
+        <tr>
+          <td>{{ p.nama }}</td>
+          <td class="mono">{{ p.harga_tampil }}</td>
+          <td class="mono">{{ p.masa_langganan_hari }}</td>
+          <td class="mono">{{ p.kuota_tampil }}</td>
+          <td>{{ 'ya' if p.aktif else 'tidak' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="hint" style="margin-top:12px">Perubahan harga langsung tampil di halaman depan setelah disimpan. Perubahan harga tidak mengubah langganan yang sedang berjalan.</p>
+</section>
+
+<div class="paket-grid">
+  {% for p in paket_list %}
+  <section class="card" aria-labelledby="judul-ubah-{{ p.id }}">
+    <h2 id="judul-ubah-{{ p.id }}">Ubah paket {{ p.nama }}</h2>
+    <div class="err-summary" role="alert" tabindex="-1" id="ringkasan-{{ p.id }}" hidden>
+      <h2>Ada yang belum benar</h2>
+      <ul id="ringkasan-list-{{ p.id }}"></ul>
+    </div>
+    <div class="ok-box" role="status" id="ok-{{ p.id }}" hidden></div>
+    <form class="form-paket" data-id="{{ p.id }}" novalidate>
+      <div class="field">
+        <label for="nama-{{ p.id }}">Nama paket</label>
+        <input type="text" id="nama-{{ p.id }}" name="nama" value="{{ p.nama }}">
+      </div>
+      <div class="field">
+        <label for="harga-{{ p.id }}">Harga langganan</label>
+        <input type="text" id="harga-{{ p.id }}" name="harga_langganan" value="{{ p.harga_bulan }}" inputmode="numeric">
+        <div class="hint">Dalam rupiah, tanpa titik. Contoh: 299000.</div>
+      </div>
+      <div class="field">
+        <label for="masa-{{ p.id }}">Masa berlaku (hari)</label>
+        <input type="text" id="masa-{{ p.id }}" name="masa_langganan_hari" value="{{ p.masa_langganan_hari }}" inputmode="numeric">
+      </div>
+      <div class="field">
+        <label for="kuota-{{ p.id }}">Kuota balasan bot</label>
+        <input type="text" id="kuota-{{ p.id }}" name="kuota_balasan" value="{{ p.limit_pesan_bulan }}" inputmode="numeric">
+        <div class="hint">Jumlah pesan pelanggan yang boleh dibalas bot per masa langganan. Contoh: 1000.</div>
+      </div>
+      <div class="field">
+        <label><input type="checkbox" name="tampil" value="1" style="width:auto; margin-right:8px" {% if p.aktif %}checked{% endif %}> Tampilkan di halaman depan</label>
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary" type="submit">Simpan pengaturan</button>
+      </div>
+    </form>
+  </section>
+  {% endfor %}
+</div>
+
+<section class="card" style="margin-top:22px" aria-labelledby="judul-rekening">
+  <h2 id="judul-rekening">Rekening tujuan transfer</h2>
+  <div class="ok-box" role="status" id="ok-rekening" hidden></div>
+  <form id="form-rekening">
+    <div class="grid grid-2" style="gap:18px">
+      <div>
+        <div class="field" style="margin-top:0">
+          <label for="nama_bank">Nama bank</label>
+          <input type="text" id="nama_bank" name="nama_bank" value="{{ s.nama_bank }}">
+        </div>
+        <div class="field">
+          <label for="nomor_rekening">Nomor rekening</label>
+          <input type="text" id="nomor_rekening" name="nomor_rekening" value="{{ s.nomor_rekening }}">
+        </div>
+      </div>
+      <div>
+        <div class="field" style="margin-top:0">
+          <label for="atas_nama">Atas nama</label>
+          <input type="text" id="atas_nama" name="atas_nama" value="{{ s.atas_nama }}">
+        </div>
+        <div class="actions">
+          <button class="btn btn-primary" type="submit">Simpan rekening</button>
+        </div>
+      </div>
+    </div>
+  </form>
+</section>
+
+<script>
+(function () {
+  document.querySelectorAll('form.form-paket').forEach(function (f) {
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var id = f.getAttribute('data-id');
+      var box = document.getElementById('ringkasan-' + id);
+      var okBox = document.getElementById('ok-' + id);
+      var daftar = document.getElementById('ringkasan-list-' + id);
+      var galat = [];
+      ['harga-' + id, 'masa-' + id, 'kuota-' + id].forEach(function (fid) {
+        var el = document.getElementById(fid);
+        var ok = /^\d+$/.test(el.value.trim());
+        el.setAttribute('aria-invalid', ok ? 'false' : 'true');
+        if (!ok) galat.push(fid);
+      });
+      if (galat.length) {
+        daftar.innerHTML = '<li>Harga, masa berlaku, dan kuota balasan bot harus angka.</li>';
+        box.hidden = false; box.focus();
+        okBox.hidden = true;
+        return;
+      }
+      box.hidden = true;
+      var btn = f.querySelector('button[type=submit]');
+      btn.disabled = true; btn.textContent = 'Menyimpan...';
+      fetch('/admin/paket/' + id, { method: 'POST', body: new FormData(f) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          btn.disabled = false; btn.textContent = 'Simpan pengaturan';
+          if (j.ok) { okBox.textContent = j.message; okBox.hidden = false; }
+          else {
+            daftar.innerHTML = '<li>' + (j.error || 'Gagal menyimpan.') + '</li>';
+            box.hidden = false; box.focus();
+            okBox.hidden = true;
+          }
+        })
+        .catch(function () {
+          btn.disabled = false; btn.textContent = 'Simpan pengaturan';
+          daftar.innerHTML = '<li>Tidak tersambung ke server. Periksa koneksi internet Anda, lalu coba lagi.</li>';
+          box.hidden = false; box.focus();
+        });
+    });
+  });
+
+  var fr = document.getElementById('form-rekening');
+  fr.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var okBox = document.getElementById('ok-rekening');
+    var btn = fr.querySelector('button[type=submit]');
+    btn.disabled = true; btn.textContent = 'Menyimpan...';
+    fetch('/admin/rekening', { method: 'POST', body: new FormData(fr) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        btn.disabled = false; btn.textContent = 'Simpan rekening';
+        okBox.textContent = j.message || j.error || 'Selesai.';
+        okBox.hidden = false;
+      })
+      .catch(function () {
+        btn.disabled = false; btn.textContent = 'Simpan rekening';
+        okBox.textContent = 'Tidak tersambung ke server. Periksa koneksi internet Anda, lalu coba lagi.';
+        okBox.hidden = false;
+      });
+  });
+})();
+</script>
+{% endblock %}

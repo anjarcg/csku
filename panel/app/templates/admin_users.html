@@ -1,0 +1,496 @@
+{% extends "base.html" %}
+{% block title %}Pengguna | Admin{% endblock %}
+{% block content %}
+<h1>Pengaturan pengguna</h1>
+<p class="lede">Buat, ubah, dan hapus akun. Klik nama atau tombol Detail untuk melihat akun di jendela popup tanpa pindah halaman.</p>
+
+<div class="admin-tabs">
+  <a class="btn btn-ghost" href="/admin/users">Pengguna</a>
+  <a class="btn btn-ghost" href="/admin/paket">Biaya paket</a>
+  <a class="btn btn-ghost" href="/admin/pembayaran">Pembayaran</a>
+  <a class="btn btn-ghost" href="/dashboard">Ke dashboard saya</a>
+</div>
+
+{% if info %}<div class="ok-box" role="status" style="margin-top:20px">{{ info }}</div>{% endif %}
+
+<style>
+  /* Popup pengguna. Menempel pada token warna base.html. */
+  .popup-latar {
+    position: fixed; inset: 0; z-index: 70;
+    background: rgba(2, 6, 23, 0.6);
+    display: flex; align-items: center; justify-content: center;
+    padding: 18px;
+  }
+  .popup-latar[hidden] { display: none; }
+  .popup {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); width: 100%; max-width: 640px;
+    max-height: 90vh; max-height: 90dvh;
+    overflow-y: auto; overscroll-behavior: contain;
+  }
+  .popup-kepala {
+    position: sticky; top: 0; z-index: 2;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 18px 22px 14px;
+    background: var(--card); border-bottom: 1px solid var(--border);
+  }
+  .popup-kepala h2 { font-size: 1.1rem; overflow-wrap: anywhere; }
+  .popup-isi { padding: 20px 22px 24px; display: grid; gap: 26px; }
+  .popup-tab { display: flex; gap: 8px; flex-wrap: wrap; padding: 14px 22px 0; }
+  .popup-tab [data-tab] {
+    border: 1px solid var(--border); background: var(--card-2); color: var(--fg);
+    border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 13.5px; cursor: pointer;
+  }
+  .popup-tab [data-tab][aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .popup-isi h3 { font-size: 1rem; margin-bottom: 10px; }
+  .popup-catatan {
+    background: var(--card-2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 10px 14px;
+    font-size: 13.5px; color: var(--muted-fg);
+  }
+  .popup-catatan a { color: var(--accent); }
+  .riwayat { list-style: none; display: grid; gap: 8px; margin: 0; padding: 0; }
+  .riwayat li {
+    display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 10px 12px; border: 1px solid var(--border);
+    border-radius: var(--radius-sm); font-size: 13.5px;
+  }
+  .menu { position: relative; display: inline-block; }
+  .menu summary { list-style: none; }
+  .menu summary::-webkit-details-marker { display: none; }
+  .menu-isi {
+    position: absolute; right: 0; top: calc(100% + 6px); z-index: 5;
+    min-width: 210px; background: var(--card-2);
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    padding: 6px; display: grid; gap: 2px;
+  }
+  .menu-isi a, .menu-isi button {
+    display: block; width: 100%; text-align: left;
+    padding: 10px 12px; border: 0; border-radius: 8px;
+    background: transparent; color: var(--fg); font: inherit; font-size: 14px;
+    text-decoration: none; cursor: pointer; min-height: 44px;
+  }
+  .menu-isi a:hover, .menu-isi button:hover { background: var(--card); }
+  .menu-isi .menu-bahaya { color: var(--danger); }
+  .sel-aksi { display: flex; gap: 8px; align-items: center; }
+  @media (prefers-reduced-motion: reduce) {
+    .popup-latar, .popup { transition: none; animation: none; }
+  }
+</style>
+
+<div class="admin-users-grid">
+  <section class="card" aria-labelledby="judul-tambah">
+    <h2 id="judul-tambah">Tambah pengguna</h2>
+    <div id="ringkasan-error" class="err-summary" role="alert" tabindex="-1" hidden>
+      <h2>Ada yang belum benar</h2>
+      <ul id="ringkasan-list"></ul>
+    </div>
+    <div id="ok-box" class="ok-box" role="status" hidden></div>
+    <form id="form-tambah">
+      <div class="form-grid">
+        <div class="field">
+          <label for="username">Username</label>
+          <input type="text" id="username" name="username" required pattern="[a-z0-9_.\-]{3,32}" autocomplete="off">
+          <div class="err-inline" id="err-username" aria-live="polite"></div>
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input type="text" id="password" name="password" required minlength="8" autocomplete="new-password">
+          <div class="hint">Minimal 8 karakter. Bisa diubah nanti dari popup Detail.</div>
+          <div class="err-inline" id="err-password" aria-live="polite"></div>
+        </div>
+        <div class="field">
+          <label for="paket_id">Paket</label>
+          <select id="paket_id" name="paket_id">
+            <option value="">Uji coba saja (default)</option>
+            {% for p in paket_list %}
+            <option value="{{ p.id }}" data-hari="{{ p.masa_langganan_hari }}">
+              {{ p.nama }} ({{ p.harga_tampil }}/bulan, {{ p.kuota_tampil }} balasan)
+            </option>
+            {% endfor %}
+          </select>
+          <div class="hint">Paket menentukan masa langganan awal, harga, dan batas balasan per bulan.</div>
+          <div class="err-inline" id="err-paket" aria-live="polite"></div>
+        </div>
+        <div class="field">
+          <label for="langganan_hari">Masa langganan (hari)</label>
+          <input type="text" id="langganan_hari" name="langganan_hari" value="30" inputmode="numeric" autocomplete="off">
+          <div class="hint">Terisi otomatis dari paket. Diisi 0 bila hanya memberi masa uji coba.</div>
+        </div>
+        <div class="field field--full">
+          <label class="cek"><input type="checkbox" name="is_admin" value="1"> Jadikan admin</label>
+        </div>
+        <div class="actions field--full">
+          <button class="btn btn-primary" type="submit" id="btn-tambah">Tambah pengguna</button>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <section class="card" aria-labelledby="judul-daftar">
+    <h2 id="judul-daftar">Daftar pengguna ({{ users|length }})</h2>
+    <div class="tabel-wrap">
+      <table class="tabel tabel-users">
+        <thead>
+          <tr>
+            <th scope="col">Pengguna</th>
+            <th scope="col">Paket</th>
+            <th scope="col">Kuota</th>
+            <th scope="col">Status</th>
+            <th scope="col">Langganan s/d</th>
+            <th scope="col">Merchant</th>
+            <th scope="col">Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+          <tr data-pengguna='{"id": "{{ u.id }}", "username": "{{ u.username|e }}", "paket": "{{ u.paket_nama|e }}", "kuota": "{{ u.kuota_tampil|e }}", "status": "{{ u.status }}", "langganan": "{{ u.langganan_wib|e }}", "merchant": "{{ (u.merchant_session or '-')|e }}", "admin": {% if u.is_admin %}true{% else %}false{% endif %} }'>
+            <td data-label="Pengguna">
+              <a href="/admin/users/{{ u.id }}" class="tautan-nama" data-detail="{{ u.id }}">{{ u.username }}</a>
+              {% if u.is_admin %}<span class="badge badge-live">admin</span>{% endif %}
+            </td>
+            <td data-label="Paket">{{ u.paket_nama }}</td>
+            <td data-label="Kuota" class="mono">{{ u.kuota_tampil }}</td>
+            <td data-label="Status">
+              {% if u.status == 'aktif' %}<span class="badge badge-live">aktif</span>
+              {% elif u.status == 'trial' %}<span class="badge">uji coba</span>
+              {% else %}<span class="badge badge-warn">{{ u.status }}</span>{% endif %}
+            </td>
+            <td data-label="Langganan s/d" class="mono no-wrap">{{ u.langganan_wib }}</td>
+            <td data-label="Merchant" class="mono">{{ u.merchant_session or '-' }}</td>
+            <td data-label="Aksi" class="sel-aksi">
+              <button class="btn btn-ghost btn-kecil" type="button" data-detail="{{ u.id }}">Detail</button>
+              <details class="menu">
+                <summary class="btn btn-ghost btn-kecil" aria-label="Menu lain untuk {{ u.username }}">Lainnya</summary>
+                <div class="menu-isi">
+                  <a href="/admin/users/{{ u.id }}">Buka halaman penuh</a>
+                  <button type="button" data-detail="{{ u.id }}" data-bagian="bagian-perpanjang">Perpanjang</button>
+                  <button type="button" class="menu-bahaya" data-detail="{{ u.id }}" data-bagian="bagian-hapus">Hapus</button>
+                </div>
+              </details>
+            </td>
+          </tr>
+          {% else %}
+          <tr class="baris-kosong"><td colspan="7" class="kosong">Belum ada pengguna.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<div class="popup-latar" id="popup-latar" hidden>
+  <div class="popup" role="dialog" aria-modal="true" aria-labelledby="popup-judul" id="popup">
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- form tambah pengguna (tetap seperti semula) ---------- */
+  function tampilError(pesan) {
+    var box = document.getElementById('ringkasan-error');
+    document.getElementById('ringkasan-list').innerHTML = '<li>' + pesan + '</li>';
+    box.hidden = false; box.focus();
+    document.getElementById('ok-box').hidden = true;
+  }
+  function tampilOk(pesan) {
+    var box = document.getElementById('ok-box');
+    box.textContent = pesan; box.hidden = false;
+    document.getElementById('ringkasan-error').hidden = true;
+  }
+  var f = document.getElementById('form-tambah');
+  if (f) {
+    ['username', 'password'].forEach(function (id) {
+      document.getElementById(id).addEventListener('blur', function () {
+        var el = this, ok = el.checkValidity();
+        el.setAttribute('aria-invalid', ok ? 'false' : 'true');
+        document.getElementById('err-' + id).textContent = ok ? '' : (id === 'password' ? 'Password minimal 8 karakter.' : 'Username tidak sesuai format.');
+      });
+    });
+    var selPaket = document.getElementById('paket_id');
+    var inpHari = document.getElementById('langganan_hari');
+    if (selPaket && inpHari) {
+      selPaket.addEventListener('change', function () {
+        var opt = selPaket.options[selPaket.selectedIndex];
+        var hari = opt ? opt.getAttribute('data-hari') : '';
+        inpHari.value = hari ? hari : '0';
+      });
+    }
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var u = document.getElementById('username'), p = document.getElementById('password');
+      if (!u.checkValidity() || !p.checkValidity()) {
+        tampilError('Periksa kembali isian yang ditandai merah.'); return;
+      }
+      var btn = document.getElementById('btn-tambah');
+      btn.disabled = true; btn.textContent = 'Menyimpan...';
+      fetch('/admin/users', { method: 'POST', body: new FormData(f) })
+        .then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); })
+        .then(function (out) {
+          btn.disabled = false; btn.textContent = 'Tambah pengguna';
+          if (out.j.ok) { tampilOk(out.j.message); setTimeout(function () { location.reload(); }, 700); }
+          else { tampilError(out.j.error || 'Gagal menyimpan.'); }
+        })
+        .catch(function () { btn.disabled = false; btn.textContent = 'Tambah pengguna'; tampilError('Tidak tersambung ke server.'); });
+    });
+  }
+
+  /* ---------- popup detail pengguna ---------- */
+  var latar = document.getElementById('popup-latar');
+  var popup = document.getElementById('popup');
+  var pemicu = null;
+
+  function esc(teks) {
+    return String(teks == null ? '' : teks)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function tutupPopup() {
+    latar.hidden = true;
+    popup.innerHTML = '';
+    document.removeEventListener('keydown', jebakFokus, true);
+    if (pemicu && pemicu.focus) { try { pemicu.focus(); } catch (e) {} }
+    pemicu = null;
+  }
+
+  function fokusDapatDipakai() {
+    return Array.prototype.filter.call(
+      popup.querySelectorAll('a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])'),
+      function (el) { return el.offsetParent !== null; }
+    );
+  }
+
+  function jebakFokus(e) {
+    if (e.key === 'Escape') { e.preventDefault(); tutupPopup(); return; }
+    if (e.key !== 'Tab') return;
+    var daftar = fokusDapatDipakai();
+    if (!daftar.length) { e.preventDefault(); return; }
+    var pertama = daftar[0], terakhir = daftar[daftar.length - 1];
+    if (e.shiftKey && document.activeElement === pertama) { e.preventDefault(); terakhir.focus(); }
+    else if (!e.shiftKey && document.activeElement === terakhir) { e.preventDefault(); pertama.focus(); }
+  }
+
+  latar.addEventListener('click', function (e) {
+    if (e.target === latar) tutupPopup();
+  });
+
+  function barisData(uid) {
+    var btn = document.querySelector('button[data-detail="' + uid + '"]');
+    var baris = btn ? btn.closest('tr') : null;
+    if (!baris) return null;
+    try { return JSON.parse(baris.getAttribute('data-pengguna')); }
+    catch (e) { return null; }
+  }
+
+  function ambilJson(uid) {
+    return fetch('/admin/users/' + encodeURIComponent(uid) + '/json', { headers: { 'Accept': 'application/json' } })
+      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+      .catch(function () { return null; });
+  }
+
+  function isiRiwayat(data) {
+    var daftar = (data && (data.riwayat || data.payments || data.riwayat_pembayaran)) || null;
+    if (daftar && daftar.length) {
+      var potong = daftar.slice(0, 10);
+      var html = '<ul class="riwayat">';
+      potong.forEach(function (r) {
+        var waktu = r.waktu || r.created || r.tanggal || '-';
+        var nominal = r.nominal_tampil || r.nominal || r.amount || '-';
+        var status = r.badge || r.status || '-';
+        html += '<li><span class="mono">' + esc(waktu) + '</span><span class="mono">' + esc(nominal) + '</span><span>' + esc(status) + '</span></li>';
+      });
+      html += '</ul>';
+      if (daftar.length > 10) html += '<p class="hint">Menampilkan 10 dari ' + daftar.length + ' riwayat.</p>';
+      return html;
+    }
+    return '';
+  }
+
+  function gambarPopup(uid, row, data) {
+    var nama = (data && (data.username || (data.user && data.user.username))) || (row && row.username) || '';
+    var paket = (data && (data.paket_nama || data.paket || (data.user && data.user.paket_nama))) || (row && row.paket) || '-';
+    var kuota = (data && (data.kuota_tampil || data.kuota || (data.user && data.user.kuota_tampil))) || (row && row.kuota) || '-';
+    var status = (data && (data.status || (data.user && data.user.status))) || (row && row.status) || '-';
+    var langganan = (data && (data.langganan_wib || data.langganan || (data.user && data.user.langganan_wib))) || (row && row.langganan) || '-';
+    var merchant = (data && (data.merchant_session || data.merchant || (data.merchant_nama ? data.merchant_nama : null))) || (row && row.merchant) || '-';
+    var admin = (data && (data.is_admin || (data.user && data.user.is_admin))) || (row && row.admin);
+    var lengkap = !!data;
+    var riwayatHtml = isiRiwayat(data);
+
+    var html = ''
+      + '<div class="popup-kepala">'
+      + '<h2 id="popup-judul">Akun ' + esc(nama) + '</h2>'
+      + '<button class="btn btn-ghost btn-kecil" type="button" id="popup-tutup">Tutup</button>'
+      + '</div>'
+      + '<div class="popup-tab" role="tablist" aria-label="Bagian popup">'
+      + '<button type="button" role="tab" aria-selected="true" data-tab="ringkas">Ringkasan</button>'
+      + '<button type="button" role="tab" aria-selected="false" data-tab="ubah">Ubah</button>'
+      + '<button type="button" role="tab" aria-selected="false" data-tab="panjang">Perpanjang</button>'
+      + '<button type="button" role="tab" aria-selected="false" data-tab="hapus">Hapus</button>'
+      + '</div>'
+      + '<div class="popup-isi">';
+
+    if (!lengkap) {
+      html += '<div class="popup-catatan" role="status">Data lengkap tidak bisa dimuat dari server, jadi yang tampil ringkasan dari daftar. '
+        + '<a href="/admin/users/' + esc(uid) + '">Buka halaman penuh</a> untuk data lengkap.</div>';
+    }
+
+    html += '<section aria-label="Ringkasan akun" data-panel="ringkas"><h3>Ringkasan</h3><dl class="kv">'
+      + '<dt>Username</dt><dd>' + esc(nama) + '</dd>'
+      + '<dt>Paket</dt><dd>' + esc(paket) + '</dd>'
+      + '<dt>Kuota</dt><dd class="mono">' + esc(kuota) + '</dd>'
+      + '<dt>Status</dt><dd>' + esc(status) + '</dd>'
+      + '<dt>Langganan s/d</dt><dd class="mono">' + esc(langganan) + '</dd>'
+      + '<dt>Merchant</dt><dd class="mono">' + esc(merchant) + '</dd>'
+      + '<dt>Hak akses</dt><dd>' + (admin ? 'admin' : 'pengguna biasa') + '</dd>'
+      + '</dl></section>';
+
+    html += '<section aria-label="Riwayat pembayaran" data-panel="ringkas"><h3>Riwayat pembayaran</h3>';
+    if (riwayatHtml) { html += riwayatHtml; }
+    else {
+      html += '<div class="popup-catatan">Riwayat belum bisa ditampilkan di sini. '
+        + '<a href="/admin/users/' + esc(uid) + '">Buka halaman penuh</a> untuk melihat riwayat.</div>';
+    }
+    html += '</section>';
+
+    html += '<section aria-label="Ubah akun" id="bagian-ubah" data-panel="ubah" hidden><h3>Ubah akun</h3>'
+      + '<div class="err-summary" id="popup-error" role="alert" tabindex="-1" hidden><h2>Ada yang belum benar</h2><ul id="popup-error-list"></ul></div>'
+      + '<div class="ok-box" id="popup-ok" role="status" hidden></div>'
+      + '<form id="popup-form-ubah">'
+      + '<div class="field"><label for="popup-username">Username</label>'
+      + '<input type="text" id="popup-username" name="username" value="' + esc(nama) + '" pattern="[a-z0-9_.\\-]{3,32}" autocomplete="off"></div>'
+      + '<div class="field"><label for="popup-password">Password baru</label>'
+      + '<input type="text" id="popup-password" name="password" placeholder="Kosongkan bila tidak diganti" autocomplete="new-password">'
+      + '<div class="hint">Minimal 8 karakter bila diisi.</div></div>'
+      + '<div class="actions"><button class="btn btn-primary" type="submit" id="popup-simpan">Simpan perubahan</button></div>'
+      + '</form></section>';
+
+    html += '<section aria-label="Perpanjang masa aktif" id="bagian-perpanjang" data-panel="panjang" hidden><h3>Perpanjang masa aktif</h3>'
+      + '<div class="field"><label for="popup-hari">Tambah masa aktif (hari)</label>'
+      + '<input type="text" id="popup-hari" value="30" inputmode="numeric" autocomplete="off"></div>'
+      + '<div class="field"><label for="popup-alasan">Alasan</label>'
+      + '<input type="text" id="popup-alasan" placeholder="Contoh: transfer manual, bukti diterima lewat WhatsApp."></div>'
+      + '<div class="field"><label class="cek"><input type="checkbox" id="popup-reset" checked> Reset kuota sesuai paket</label></div>'
+      + '<div class="actions"><button class="btn btn-primary" type="button" id="popup-perpanjang">Perpanjang sekarang</button></div>'
+      + '</section>';
+
+    html += '<section aria-label="Hapus akun" id="bagian-hapus" data-panel="hapus" hidden><h3>Hapus akun</h3>'
+      + '<p class="hint">Menghapus akun juga menghapus sesi loginnya. Tindakan ini tidak bisa dibatalkan.</p>'
+      + '<div class="actions"><button class="btn btn-ghost btn-danger" type="button" id="popup-hapus">Hapus akun ini</button></div>'
+      + '</section>';
+
+    html += '</div>';
+    popup.innerHTML = html;
+
+    document.getElementById('popup-tutup').addEventListener('click', tutupPopup);
+    popup.querySelectorAll('.popup-tab [data-tab]').forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        popup.querySelectorAll('.popup-tab [data-tab]').forEach(function (t) { t.setAttribute('aria-selected', t === tab ? 'true' : 'false'); });
+        popup.querySelectorAll('[data-panel]').forEach(function (panel) { panel.hidden = panel.getAttribute('data-panel') !== tab.getAttribute('data-tab'); });
+        popup.scrollTop = 0;
+      });
+    });
+
+    function popupError(pesan) {
+      var box = document.getElementById('popup-error');
+      document.getElementById('popup-error-list').innerHTML = '<li>' + esc(pesan) + '</li>';
+      box.hidden = false; box.focus();
+      document.getElementById('popup-ok').hidden = true;
+    }
+    function popupOk(pesan) {
+      var box = document.getElementById('popup-ok');
+      box.textContent = pesan; box.hidden = false;
+      document.getElementById('popup-error').hidden = true;
+    }
+
+    document.getElementById('popup-form-ubah').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var pw = document.getElementById('popup-password').value;
+      if (pw && pw.length < 8) { popupError('Password baru minimal 8 karakter.'); return; }
+      var btn = document.getElementById('popup-simpan');
+      btn.disabled = true; btn.textContent = 'Menyimpan...';
+      fetch('/admin/users/' + encodeURIComponent(uid) + '/edit', { method: 'POST', body: new FormData(this) })
+        .then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); })
+        .then(function (out) {
+          btn.disabled = false; btn.textContent = 'Simpan perubahan';
+          if (out.j.ok) { popupOk(out.j.message || 'Perubahan tersimpan.'); setTimeout(function () { location.reload(); }, 700); }
+          else { popupError(out.j.error || 'Gagal menyimpan.'); }
+        })
+        .catch(function () { btn.disabled = false; btn.textContent = 'Simpan perubahan'; popupError('Tidak tersambung ke server.'); });
+    });
+
+    function kirimForm(aksi, field) {
+      var form = document.createElement('form');
+      form.method = 'post';
+      form.action = aksi;
+      form.style.display = 'none';
+      Object.keys(field).forEach(function (k) {
+        var i = document.createElement('input');
+        i.name = k; i.value = field[k];
+        form.appendChild(i);
+      });
+      document.body.appendChild(form);
+      form.submit();
+    }
+
+    document.getElementById('popup-perpanjang').addEventListener('click', function () {
+      var hari = document.getElementById('popup-hari').value.replace(/\D/g, '');
+      if (!hari || parseInt(hari, 10) <= 0) {
+        document.getElementById('popup-hari').setAttribute('aria-invalid', 'true');
+        popupError('Isi jumlah hari dengan angka lebih dari 0.');
+        return;
+      }
+      var field = { tambah_hari: hari, alasan: document.getElementById('popup-alasan').value };
+      if (document.getElementById('popup-reset').checked) field.reset_kuota = '1';
+      kirimForm('/admin/users/' + encodeURIComponent(uid) + '/perpanjang', field);
+    });
+
+    var hapusSiap = false;
+    document.getElementById('popup-hapus').addEventListener('click', function () {
+      var btn = this;
+      if (!hapusSiap) {
+        hapusSiap = true;
+        btn.textContent = 'Tekan sekali lagi untuk menghapus';
+        return;
+      }
+      kirimForm('/admin/users/' + encodeURIComponent(uid) + '/delete', {});
+    });
+  }
+
+  function bukaPopup(uid, bagian) {
+    pemicu = document.activeElement;
+    latar.hidden = false;
+    popup.innerHTML = '<div class="popup-isi"><p class="hint" role="status">Memuat data pengguna...</p></div>';
+    document.addEventListener('keydown', jebakFokus, true);
+    var row = barisData(uid);
+    ambilJson(uid).then(function (data) {
+      if (latar.hidden) return;
+      gambarPopup(uid, row, data);
+      var petaTab = { 'bagian-ubah': 'ubah', 'bagian-perpanjang': 'panjang', 'bagian-hapus': 'hapus' };
+      var tabTuju = bagian ? petaTab[bagian] : null;
+      if (tabTuju) {
+        var tombol = popup.querySelector('.popup-tab [data-tab="' + tabTuju + '"]');
+        if (tombol) tombol.click();
+        var target = document.getElementById(bagian);
+        if (target) { var masuk = target.querySelector('input, button'); if (masuk) masuk.focus(); }
+      } else {
+        document.getElementById('popup-tutup').focus();
+      }
+    });
+  }
+
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest ? e.target.closest('[data-detail]') : null;
+    if (!el || latar.hidden === false && popup.contains(el)) return;
+    if (popup.contains(el)) return;
+    e.preventDefault();
+    var menu = el.closest('details.menu');
+    if (menu) menu.open = false;
+    bukaPopup(el.getAttribute('data-detail'), el.getAttribute('data-bagian'));
+  });
+})();
+</script>
+{% endblock %}

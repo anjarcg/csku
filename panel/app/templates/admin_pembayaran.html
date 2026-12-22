@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Pembayaran | Admin{% endblock %}
+{% block content %}
+<h1>Pembayaran</h1>
+<p class="lede">Periksa bukti pembayaran dari pengguna, lalu terima atau tolak.</p>
+
+<div style="margin-top:18px; display:flex; gap:10px; flex-wrap:wrap">
+  <a class="btn btn-ghost" href="/admin/users">Pengguna</a>
+  <a class="btn btn-ghost" href="/admin/paket">Biaya paket</a>
+  <a class="btn btn-ghost" href="/admin/pembayaran">Pembayaran</a>
+  <a class="btn btn-ghost" href="/dashboard">Ke dashboard saya</a>
+</div>
+
+{% if info %}<div class="ok-box" role="status" style="margin-top:20px">{{ info }}</div>{% endif %}
+
+<div class="grid grid-2" style="margin-top:24px">
+  <section class="card" aria-labelledby="judul-antre">
+    <h2 id="judul-antre">Antrean verifikasi ({{ antre }} menunggu)</h2>
+    {% if rows %}
+    <div class="tabel-wrap">
+      <table class="tabel">
+        <thead>
+          <tr><th>Waktu</th><th>Pengguna</th><th>Paket</th><th>Nominal</th><th>Kode</th><th>Status</th><th>Aksi</th></tr>
+        </thead>
+        <tbody>
+          {% for r in rows %}
+          <tr>
+            <td class="mono">{{ r.waktu }}</td>
+            <td><a href="/admin/users/{{ r.user_id }}" style="color:var(--fg)">{{ r.username }}</a></td>
+            <td>{{ r.paket_nama }}</td>
+            <td class="mono">{{ r.nominal_tampil }}</td>
+            <td class="mono">{{ r.kode_pembayaran }}</td>
+            <td>
+              <span class="badge {% if r.badge == 'Pembayaran diterima' %}badge-live{% elif r.badge == 'Pembayaran perlu diperbaiki' %}badge-warn{% endif %}">{{ r.badge }}</span>
+            </td>
+            <td>
+              {% if r.status == 'menunggu' and r.bukti_path %}
+              <a class="btn btn-ghost" style="padding:6px 12px; font-size:13px" href="/admin/pembayaran?detail={{ r.id }}">Periksa</a>
+              {% else %}
+              <a class="btn btn-ghost" style="padding:6px 12px; font-size:13px" href="/admin/pembayaran?detail={{ r.id }}">Detail</a>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="hint" style="margin-top:6px">Belum ada pembayaran yang menunggu verifikasi.</p>
+    {% endif %}
+  </section>
+
+  <section class="card" aria-labelledby="judul-detail">
+    <h2 id="judul-detail">Detail pembayaran</h2>
+    {% if terpilih %}
+    <dl class="kv">
+      <dt>Pengguna</dt><dd>{{ terpilih.username }}</dd>
+      <dt>Paket</dt><dd>{{ terpilih.paket_nama }}</dd>
+      <dt>Nominal</dt><dd class="mono">{{ terpilih.nominal_tampil }}</dd>
+      <dt>Kode pembayaran</dt><dd class="mono">{{ terpilih.kode_pembayaran }}</dd>
+      <dt>Status</dt>
+      <dd><span class="badge {% if terpilih.badge == 'Pembayaran diterima' %}badge-live{% elif terpilih.badge == 'Pembayaran perlu diperbaiki' %}badge-warn{% endif %}">{{ terpilih.badge }}</span>
+        <div class="hint">{{ terpilih.keterangan }}</div></dd>
+      {% if terpilih.diverifikasi_oleh %}
+      <dt>Diproses oleh</dt><dd>{{ terpilih.diverifikasi_oleh }}</dd>
+      {% endif %}
+      {% if terpilih.catatan %}
+      <dt>Catatan</dt><dd>{{ terpilih.catatan }}</dd>
+      {% endif %}
+    </dl>
+
+    {% if terpilih.bukti_path %}
+    <div class="actions">
+      <a class="btn btn-ghost" href="/bukti/{{ terpilih.id }}" target="_blank" rel="noopener">Lihat bukti transfer</a>
+    </div>
+    <div style="margin-top:16px">
+      <img src="/bukti/{{ terpilih.id }}" alt="Bukti transfer dari {{ terpilih.username }}"
+           style="max-width:100%; border-radius:9px; border:1px solid var(--border)">
+    </div>
+    {% else %}
+    <p class="hint" style="margin-top:12px">Belum ada berkas bukti transfer untuk pembayaran ini.</p>
+    {% endif %}
+
+    {% if terpilih.status == 'menunggu' %}
+    <form method="post" action="/admin/pembayaran/{{ terpilih.id }}/verifikasi" style="margin-top:22px">
+      <div class="field">
+        <label for="alasan">Alasan penolakan</label>
+        <select id="alasan" name="alasan">
+          <option value="">Pilih alasan bila menolak</option>
+          <option value="Bukti tidak terbaca">Bukti tidak terbaca</option>
+          <option value="Nominal tidak sesuai">Nominal tidak sesuai</option>
+          <option value="Kode pembayaran tidak sesuai">Kode pembayaran tidak sesuai</option>
+        </select>
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary" type="submit" name="keputusan" value="diterima">Terima</button>
+        <button class="btn btn-ghost btn-danger" type="submit" name="keputusan" value="ditolak">Tolak pembayaran</button>
+      </div>
+      <p class="hint" style="margin-top:10px">Penerimaan akan mengaktifkan langganan pengguna sesuai paket dan masa berlakunya.</p>
+    </form>
+    {% endif %}
+    {% else %}
+    <p class="hint" style="margin-top:6px">Belum ada pembayaran yang menunggu verifikasi.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

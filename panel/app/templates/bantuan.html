@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Bantuan | CSku{% endblock %}
+{% block content %}
+<h1>Bantuan</h1>
+<p class="lede">Jawaban singkat untuk hal yang paling sering ditanyakan.</p>
+
+<section class="card" style="margin-top:26px" aria-labelledby="judul-faq">
+  <h2 id="judul-faq">Pertanyaan yang sering muncul</h2>
+  <dl class="faq">
+    <dt>Bagaimana cara menyambungkan WhatsApp?</dt>
+    <dd>Simpan data merchant di Dashboard (nama toko, nomor admin, nomor bot, link Sheets, nama bot), lalu tekan <strong>Tampilkan QR</strong> atau <strong>Minta kode sambung</strong>. Di WhatsApp ponsel, buka Pengaturan → Perangkat Tertaut → Tautkan Perangkat, lalu scan QR atau masukkan kode.</dd>
+
+    <dt>Apa itu sisa kuota balasan bot?</dt>
+    <dd>Jumlah balasan bot yang masih tersedia di periode langganan berjalan. Lihat di Dashboard kartu <strong>Pemakaian bulan ini</strong> (mis. <em>812 dari 1.000</em>) dan di menu Langganan. Persentase sisa juga ditampilkan dengan bar hijau/kuning/merah.</dd>
+
+    <dt>Kenapa bot tidak menjawab pelanggan?</dt>
+    <dd>Cek 3 hal di Dashboard: (1) <strong>Status koneksi</strong> — bila Terputus, sambungkan ulang dengan QR/kode; (2) <strong>Masa aktif</strong> — bila berakhir, perpanjang di Langganan; (3) <strong>Sisa kuota</strong> — bila 0, top-up PAYG atau naik paket (lihat FAQ berikutnya).</dd>
+
+    <dt>Apa yang terjadi kalau kuota habis?</dt>
+    <dd>Bot tetap jalan dengan <strong>saldo PAYG (bayar per balasan)</strong> — tidak langsung mati. Tarif per balasan mengikuti paket aktif: Free Rp500, Lite Rp298, Kios Rp299, Toko Rp166, Gerai Rp119. Isi saldo minimal <strong>Rp30.000</strong> di <strong>Dashboard → Top-up PAYG</strong> atau <strong>Langganan → Top-up PAYG</strong> (via QRIS, masuk instan). Jika saldo PAYG juga kosong, bot akan membalas <em>“kuota habis, hubungi admin toko”</em> dan admin tetap bisa balas manual lewat WhatsApp.</dd>
+
+    <dt>Bagaimana cara menambah masa aktif?</dt>
+    <dd>Buka <strong>Langganan</strong>, pilih paket (Lite/Kios/Toko/Gerai), lalu bayar via <strong>QRIS</strong> yang muncul. Setelah dibayar, masa aktif diperpanjang otomatis. Cek riwayat di <strong>Langganan → Lihat riwayat pembayaran</strong>.</dd>
+
+    <dt>Bagaimana cara kerja PAYG?</dt>
+    <dd>PAYG adalah saldo cadangan <strong>bayar per balasan</strong>. Dipakai otomatis hanya saat kuota paket habis. Tidak hangus tiap bulan, dan tarifnya lebih murah kalau paket Anda lebih besar (lihat tabel tarif di halaman Langganan). Top-up kapan saja, masuk instan via QRIS.</dd>
+
+    <dt>Di mana saya mengubah harga atau stok produk?</dt>
+    <dd>Langsung di Google Sheets Anda. Tidak ada tombol simpan produk di panel — ubah di Sheets, pelanggan akan mendapat harga terbaru pada balasan berikutnya.</dd>
+
+    <dt>Prompt kustom bot itu apa?</dt>
+    <dd>Di Dashboard ada kolom <strong>Prompt kustom bot (opsional)</strong> — instruksi gaya khusus untuk bot toko Anda (mis. “Sapa dengan hangat, sebut kakak, bahasa santai warung kopi”). Maks 2000 huruf, kosong = pakai gaya bawaan. Aturan inti tetap berlaku: harga/stok wajib dari katalog, tidak boleh mengarang. Prompt tiap merchant terpisah, tidak tercampur.</dd>
+
+    <dt>Bagaimana kalau lupa password?</dt>
+    <dd>Buka halaman <strong>Lupa password</strong>, masukkan username Anda. Admin CSku akan menghubungi nomor admin toko Anda untuk membantu.</dd>
+  </dl>
+</section>
+
+<section class="card" style="margin-top:22px" aria-labelledby="judul-kontak">
+  <h2 id="judul-kontak">Hubungi kami</h2>
+  <dl class="kv">
+    <dt>WhatsApp</dt><dd class="mono">{{ s.kontak_bantuan }}</dd>
+    <dt>Jam layanan</dt><dd>{{ s.jam_layanan }}</dd>
+  </dl>
+  <p class="hint" style="margin-top:12px">Kirim pesan singkat beserta username Anda supaya kami bisa membantu lebih cepat.</p>
+</section>
+{% endblock %}

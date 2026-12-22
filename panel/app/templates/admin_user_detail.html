@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+{% block title %}Detail akun {{ u.username }} | Admin{% endblock %}
+{% block content %}
+<h1>Detail akun</h1>
+<p class="lede">Semua informasi akun {{ u.username }} dan kaitannya dengan merchant.</p>
+
+<div style="margin-top:18px; display:flex; gap:10px; flex-wrap:wrap">
+  <a class="btn btn-ghost" href="/admin/users">Kembali ke daftar</a>
+  <a class="btn btn-ghost" href="/admin/paket">Biaya paket</a>
+  <a class="btn btn-ghost" href="/admin/pembayaran">Pembayaran</a>
+</div>
+
+{% if info %}<div class="ok-box" role="status" style="margin-top:20px">{{ info }}</div>{% endif %}
+
+<div class="grid grid-2" style="margin-top:26px">
+  <section class="card">
+    <h2>Informasi akun</h2>
+    <dl class="kv">
+      <dt>Username</dt><dd>{{ u.username }}</dd>
+      <dt>ID</dt><dd class="mono">{{ u.id }}</dd>
+      <dt>Dibuat</dt><dd class="mono">{{ u.dibuat_wib }}</dd>
+      <dt>Status</dt>
+      <dd>
+        {% if u.status == 'aktif' %}<span class="badge badge-live">langganan aktif</span>
+        {% elif u.status == 'trial' %}<span class="badge">uji coba</span>
+        {% else %}<span class="badge badge-warn">{{ u.status }}</span>{% endif %}
+      </dd>
+      <dt>Uji coba s/d</dt><dd class="mono">{{ u.trial_wib }}</dd>
+      <dt>Langganan s/d</dt><dd class="mono">{{ u.langganan_wib }}</dd>
+      <dt>Paket aktif</dt>
+      <dd>{{ paket_saya.nama if paket_saya else ('Masa uji coba' if lg and lg.status == 'trial' else 'belum ada') }}
+        {% if lg %}<span class="hint">({{ lg.status }})</span>{% endif %}</dd>
+      <dt>Kuota terpakai</dt><dd class="mono">{{ kuota.terpakai }} dari {{ kuota.limit }}</dd>
+      <dt>Hak akses</dt><dd>{{ 'admin' if u.is_admin else 'pengguna biasa' }}</dd>
+      <dt>Akun</dt><dd>{{ 'aktif' if u.aktif else 'dinonaktifkan' }}</dd>
+    </dl>
+
+    <h2 style="margin-top:28px">Merchant terhubung</h2>
+    {% if merchant %}
+    <dl class="kv">
+      <dt>Sesi perangkat bot</dt><dd class="mono">{{ merchant.session }}</dd>
+      <dt>Nama merchant</dt><dd>{{ merchant.nama_toko }}</dd>
+      <dt>Nomor admin</dt><dd class="mono">{{ merchant.admin_wa }}</dd>
+      <dt>Spreadsheet</dt><dd class="mono">{{ merchant.spreadsheet_id }}</dd>
+      <dt>Status WhatsApp</dt><dd><span class="badge">{{ wa.status }}</span></dd>
+    </dl>
+    {% else %}
+    <p class="hint" style="margin-top:12px">Belum mengisi data merchant.</p>
+    {% endif %}
+
+    <h2 style="margin-top:28px">Riwayat pembayaran</h2>
+    {% if riwayat %}
+    <div class="tabel-wrap">
+      <table class="tabel">
+        <thead><tr><th>Waktu</th><th>Nominal</th><th>Kode</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for r in riwayat %}
+          <tr>
+            <td class="mono">{{ r.waktu }}</td>
+            <td class="mono">{{ r.nominal_tampil }}</td>
+            <td class="mono">{{ r.kode_pembayaran }}</td>
+            <td><span class="badge {% if r.badge == 'Pembayaran diterima' %}badge-live{% elif r.badge == 'Pembayaran perlu diperbaiki' %}badge-warn{% endif %}">{{ r.badge }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="hint" style="margin-top:12px">Belum ada pembayaran.</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Ubah akun</h2>
+    <div id="ringkasan-error" class="err-summary" role="alert" tabindex="-1" hidden>
+      <h2>Ada yang belum benar</h2>
+      <ul id="ringkasan-list"></ul>
+    </div>
+    <div id="ok-box" class="ok-box" role="status" hidden></div>
+
+    <form id="form-ubah">
+      <div class="field">
+        <label for="username">Username</label>
+        <input type="text" id="username" name="username" value="{{ u.username }}" pattern="[a-z0-9_.\-]{3,32}">
+      </div>
+      <div class="field">
+        <label for="password">Password baru</label>
+        <input type="text" id="password" name="password" placeholder="Kosongkan bila tidak diganti">
+        <div class="hint">Minimal 8 karakter bila diisi.</div>
+      </div>
+      <div class="field">
+        <label for="trial_expires_at">Uji coba s/d (WIB)</label>
+        <input type="text" id="trial_expires_at" name="trial_expires_at" value="{{ u.trial_input }}" placeholder="2026-09-29T02:15:40">
+        <div class="hint">Waktu yang dimasukkan dianggap waktu WIB.</div>
+      </div>
+      <div class="field">
+        <label for="langganan_expires_at">Langganan s/d (WIB)</label>
+        <input type="text" id="langganan_expires_at" name="langganan_expires_at" value="{{ u.langganan_input }}" placeholder="2026-10-29T00:00:00">
+        <div class="hint">Format: YYYY-MM-DDTHH:MM:SS. Kosongkan bila belum berlangganan.</div>
+      </div>
+      <div class="field">
+        <label><input type="checkbox" name="is_admin" value="1" style="width:auto; margin-right:8px" {% if u.is_admin %}checked{% endif %}> Hak admin</label>
+      </div>
+      <div class="field">
+        <label><input type="checkbox" name="aktif" value="1" style="width:auto; margin-right:8px" {% if u.aktif %}checked{% endif %}> Akun aktif</label>
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary" type="submit" id="btn-ubah">Simpan perubahan</button>
+      </div>
+    </form>
+
+    <h2 style="margin-top:30px">Aksi cepat</h2>
+    <div class="actions">
+      <button class="btn btn-primary" type="button" id="btn-perpanjang">Perpanjang masa aktif</button>
+    </div>
+
+    <h2 style="margin-top:30px">Hapus akun</h2>
+    <p class="hint" style="margin-top:6px">Menghapus akun juga menghapus sesi loginnya. Data merchant di WhatsApp tidak ikut terhapus.</p>
+    <div class="actions">
+      <button class="btn btn-ghost btn-danger" type="button" id="btn-hapus">Hapus akun ini</button>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  function tampilError(pesan) {
+    var box = document.getElementById('ringkasan-error');
+    document.getElementById('ringkasan-list').innerHTML = '<li>' + pesan + '</li>';
+    box.hidden = false; box.focus();
+    document.getElementById('ok-box').hidden = true;
+  }
+  function tampilOk(pesan) {
+    var box = document.getElementById('ok-box');
+    box.textContent = pesan; box.hidden = false;
+    document.getElementById('ringkasan-error').hidden = true;
+  }
+  document.getElementById('form-ubah').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var btn = document.getElementById('btn-ubah');
+    btn.disabled = true; btn.textContent = 'Menyimpan...';
+    fetch('/admin/users/{{ u.id }}/edit', { method: 'POST', body: new FormData(this) })
+      .then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); })
+      .then(function (out) {
+        btn.disabled = false; btn.textContent = 'Simpan perubahan';
+        if (out.j.ok) { tampilOk(out.j.message); }
+        else { tampilError(out.j.error || 'Gagal menyimpan.'); }
+      })
+      .catch(function () { btn.disabled = false; tampilError('Tidak tersambung ke server.'); });
+  });
+
+  function buatDialog(judul, isi, isiForm, tombolYa, onYa) {
+    var latar = document.createElement('div');
+    latar.className = 'dialog-latar';
+    latar.innerHTML =
+      '<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="judul-dialog">' +
+      '<h2 id="judul-dialog">' + judul + '</h2><p>' + isi + '</p>' + isiForm +
+      '<div class="actions">' +
+      '<button class="btn btn-primary" type="button" id="ya-dialog">' + tombolYa + '</button>' +
+      '<button class="btn btn-ghost" type="button" id="batal-dialog">Batal</button>' +
+      '</div></div>';
+    document.body.appendChild(latar);
+    var ya = latar.querySelector('#ya-dialog');
+    ya.focus();
+    latar.querySelector('#batal-dialog').addEventListener('click', function () {
+      document.body.removeChild(latar);
+    });
+    ya.addEventListener('click', function () {
+      if (onYa(latar) === false) return;
+      document.body.removeChild(latar);
+    });
+    return latar;
+  }
+
+  // perpanjang masa aktif manual
+  document.getElementById('btn-perpanjang').addEventListener('click', function () {
+    var isiForm =
+      '<div class="field"><label for="tambah_hari">Tambah masa aktif (hari)</label>' +
+      '<input type="text" id="tambah_hari" value="30" inputmode="numeric"></div>' +
+      '<div class="field"><label for="alasan">Alasan</label>' +
+      '<input type="text" id="alasan" placeholder="Contoh: Transfer manual via BCA, bukti diterima lewat WhatsApp."></div>' +
+      '<div class="field"><label><input type="checkbox" id="reset_kuota" checked style="width:auto; margin-right:8px"> ' +
+      'Reset kuota sesuai paket</label></div>';
+    var latar = buatDialog('Perpanjang masa aktif {{ u.username }}',
+      'Masa aktif diperpanjang sesuai jumlah hari yang diisi. Sisa masa aktif yang berjalan tidak hangus.',
+      isiForm, 'Perpanjang sekarang', function (l) {
+        var hari = l.querySelector('#tambah_hari').value.replace(/\D/g, '');
+        if (!hari || parseInt(hari, 10) <= 0) {
+          l.querySelector('#tambah_hari').setAttribute('aria-invalid', 'true');
+          return false;
+        }
+        var form = document.createElement('form');
+        form.method = 'post';
+        form.action = '/admin/users/{{ u.id }}/perpanjang';
+        form.style.display = 'none';
+        function isi(nama, nilai) {
+          var i = document.createElement('input');
+          i.name = nama; i.value = nilai; form.appendChild(i);
+        }
+        isi('tambah_hari', hari);
+        isi('alasan', l.querySelector('#alasan').value);
+        if (l.querySelector('#reset_kuota').checked) isi('reset_kuota', '1');
+        document.body.appendChild(form);
+        form.submit();
+        return true;
+      });
+  });
+
+  // hapus akun dengan dialog konfirmasi
+  document.getElementById('btn-hapus').addEventListener('click', function () {
+    buatDialog('Hapus akun {{ u.username }}?',
+      'Akun dan data merchant yang terkait akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.',
+      '', 'Ya, hapus pengguna', function () {
+        var form = document.createElement('form');
+        form.method = 'post';
+        form.action = '/admin/users/{{ u.id }}/delete';
+        form.style.display = 'none';
+        document.body.appendChild(form);
+        form.submit();
+        return true;
+      });
+  });
+})();
+</script>
+{% endblock %}

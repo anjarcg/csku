@@ -1,0 +1,369 @@
+{% extends "base.html" %}
+{% block title %}CSku | CS WhatsApp otomatis — jawab dari spreadsheet, alihkan ke admin{% endblock %}
+{% block content %}
+<style>
+  .landing { padding: 0 0 20px; }
+  .hero { padding: 56px 0 48px; }
+  .hero-grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 48px; align-items: center; }
+  .hero h1 { font-size: clamp(2rem, 4.2vw, 3.25rem); line-height: 1.08; letter-spacing: -0.035em; font-weight: 700; max-width: 16ch; }
+  .hero h1 em { font-style: italic; font-weight: 500; color: #047857; }
+  .hero .sub { margin-top: 16px; font-size: 1.05rem; color: var(--muted-fg); max-width: 30rem; line-height: 1.6; }
+  .hero .actions { margin-top: 22px; }
+  .mock { border-radius: var(--radius); border: 1px solid var(--border); background: var(--card); overflow: hidden; box-shadow: 0 18px 50px rgba(15,23,42,.10); }
+  .mock-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--border); background: var(--card); }
+  .mock-avatar { width: 34px; height: 34px; border-radius: 10px; background: var(--primary); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+  .mock-title { font-size: 13.5px; font-weight: 600; }
+  .mock-sub { font-size: 11.5px; color: var(--muted-fg); }
+  .mock-body { padding: 18px; display: grid; gap: 10px; background: var(--card-2); }
+  .bubble { max-width: 82%; padding: 11px 14px; border-radius: 14px; font-size: 13.5px; line-height: 1.5; }
+  .bubble.masuk { background: var(--card); border: 1px solid var(--border); border-bottom-left-radius: 5px; }
+  .bubble.keluar { justify-self: end; background: color-mix(in srgb, #047857 13%, var(--card)); border: 1px solid color-mix(in srgb, #047857 28%, var(--border)); border-bottom-right-radius: 5px; }
+  .mock-status { justify-self: center; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.05em; color: var(--muted-fg); padding: 6px 12px; border: 1px dashed var(--border); border-radius: 999px; background: var(--card); }
+
+  .sec { padding: 64px 0; }
+  .sec-head { max-width: 44rem; }
+  .sec-head h2 { font-size: clamp(1.6rem, 2.8vw, 2.2rem); line-height: 1.14; letter-spacing: -0.028em; font-weight: 700; }
+  .sec-head p { margin-top: 10px; color: var(--muted-fg); font-size: 1.02rem; }
+  .eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: 0.18em; color: #047857; margin-bottom: 10px; }
+
+  /* Fitur — bento asimetris (hindari 3 kartu seragam, pre-flight Section 4.3) */
+  .fitur-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; margin-top: 26px; }
+  .fitur-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; display: flex; flex-direction: column; gap: 12px; position: relative; overflow: hidden; }
+  .fitur-card--accent { background: linear-gradient(180deg, color-mix(in srgb, #047857 7%, var(--card)), var(--card)); border-color: color-mix(in srgb, #047857 22%, var(--border)); }
+  .fitur-card--wide { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: center; padding: 24px; }
+  .fitur-ico { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, #047857 12%, var(--card-2)); border: 1px solid color-mix(in srgb, #047857 18%, var(--border)); color: #047857; }
+  .fitur-ico svg { width: 19px; height: 19px; }
+  .fitur-card h3 { font-size: 1.08rem; font-weight: 700; letter-spacing: -0.015em; line-height: 1.3; }
+  .fitur-card p { font-size: 0.93rem; color: var(--muted-fg); line-height: 1.6; margin-top: 2px; }
+  .fitur-badge { margin-top: auto; display: inline-flex; align-items: center; gap: 6px; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.04em; color: #047857; background: color-mix(in srgb, #047857 10%, var(--card)); border: 1px solid color-mix(in srgb, #047857 18%, var(--border)); padding: 6px 10px; border-radius: 999px; align-self: flex-start; }
+  .fitur-wide-visual { display: flex; align-items: center; justify-content: center; gap: 10px; background: var(--card-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px; min-height: 110px; }
+  .fitur-wide-visual .pill { font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--muted-fg); }
+  .fitur-wide-visual .pill.on { background: #047857; color: #fff; border-color: #047857; }
+  .fitur-wide-visual .arrow { color: var(--muted-fg); }
+
+  /* langkah */
+  .langkah { margin-top: 28px; border-top: 1px solid var(--border); }
+  .langkah-row { display: grid; grid-template-columns: 84px 1fr 160px; gap: 22px; align-items: baseline; padding: 24px 4px; border-bottom: 1px solid var(--border); }
+  .langkah-no { font-family: 'JetBrains Mono', monospace; font-size: 24px; color: #047857; letter-spacing: -0.02em; }
+  .langkah-row h3 { font-size: 1.15rem; font-weight: 600; letter-spacing: -0.018em; }
+  .langkah-row p { margin-top: 6px; color: var(--muted-fg); font-size: 0.95rem; max-width: 34rem; }
+  .langkah-side { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.05em; color: var(--muted-fg); text-align: right; }
+
+  /* harga — 4 paket */
+  .harga-head-row { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; }
+  .toggle { display: inline-flex; align-items: center; gap: 8px; padding: 4px; background: var(--card-2); border: 1px solid var(--border); border-radius: 999px; }
+  .toggle button { border: 0; background: transparent; color: var(--muted-fg); font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 999px; cursor: pointer; }
+  .toggle button.aktif { background: var(--card); color: var(--fg); border: 1px solid var(--border); box-shadow: 0 2px 10px rgba(15,23,42,.08); }
+  .toggle .hemat { font-size: 11px; background: #047857; color: #fff; padding: 3px 8px; border-radius: 999px; }
+  .paket-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 16px; margin-top: 22px; }
+  .paket-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; display: flex; flex-direction: column; position: relative; }
+  .paket-card.paket-utama { border-color: var(--accent); border-width: 2px; box-shadow: 0 12px 40px rgba(4,120,87,.12); transform: translateY(-2px); }
+  .paket-nama { font-size: 1.05rem; font-weight: 700; letter-spacing: -0.015em; }
+  .paket-harga { font-family: 'JetBrains Mono', monospace; font-size: 1.65rem; letter-spacing: -0.02em; margin-top: 8px; }
+  .paket-harga small { font-family: 'Outfit', system-ui, sans-serif; font-size: 13px; color: var(--muted-fg); font-weight: 500; }
+  .paket-per { color: var(--muted-fg); font-size: 12.5px; margin-top: 2px; }
+  .paket-kuota { margin-top: 10px; font-size: 0.92rem; font-weight: 600; }
+  .paket-sub { font-size: 13px; color: var(--muted-fg); margin-top: 4px; min-height: 2.6em; }
+  .paket-perbalasan { margin-top: 8px; display: inline-flex; font-size: 11.5px; color: #047857; background: color-mix(in srgb, #047857 10%, var(--card)); border: 1px solid color-mix(in srgb, #047857 22%, var(--border)); padding: 4px 8px; border-radius: 999px; }
+  .paket-list { margin-top: 14px; display: grid; gap: 8px; }
+  .paket-list li { list-style: none; display: flex; gap: 9px; align-items: flex-start; font-size: 0.9rem; color: var(--muted-fg); }
+  .paket-list svg { flex: none; margin-top: 2px; }
+  .paket-card .actions { margin-top: auto; padding-top: 16px; }
+  .paket-card .btn { width: 100%; }
+  .label-kecil { display: inline-flex; font-family: 'JetBrains Mono', monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.16em; color: #fff; background: var(--accent); padding: 5px 9px; border-radius: 999px; margin-bottom: 8px; }
+
+  .harga-wrap { margin-top: 22px; display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 18px; align-items: stretch; }
+  .harga-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; }
+  .checklist { margin-top: 14px; display: grid; gap: 10px; }
+  .checklist li { list-style: none; display: flex; gap: 10px; align-items: flex-start; font-size: 0.95rem; }
+  .checklist svg { flex: none; margin-top: 2px; }
+
+  /* FAQ — pelengkap harga, bukan section baru berlebihan */
+  .faq-wrap { margin-top: 18px; display: grid; gap: 10px; }
+  .faq-item { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 16px 18px; }
+  .faq-q { font-weight: 600; font-size: 0.96rem; }
+  .faq-a { margin-top: 6px; color: var(--muted-fg); font-size: 0.92rem; line-height: 1.6; }
+
+  .akhir { background: var(--primary); color: #F8FAFC; border-radius: var(--radius); padding: 56px 28px; text-align: center; }
+  .akhir h2 { font-size: clamp(1.7rem, 3vw, 2.35rem); line-height: 1.12; letter-spacing: -0.03em; font-weight: 700; max-width: 20ch; margin: 0 auto; color: #fff; }
+  .akhir p { margin: 12px auto 0; max-width: 33rem; color: rgba(248,250,252,.78); }
+  .akhir .actions { justify-content: center; }
+  .akhir .btn-light { background: #fff; color: #0F172A; }
+  .akhir .btn-ghost { color: #fff; border-color: rgba(255,255,255,.32); }
+  .foot { border-top: 1px solid var(--border); margin-top: 40px; padding: 28px 0 40px; }
+  .foot-row { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; align-items: center; }
+  .foot-row p { color: var(--muted-fg); font-size: 0.9rem; }
+  .foot-links { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+  .foot-links a { color: var(--muted-fg); text-decoration: none; font-size: 0.9rem; padding: 10px 12px; border-radius: 8px; min-height: 44px; display: inline-flex; align-items: center; }
+  .foot-links a:hover { color: var(--fg); background: var(--card-2); }
+
+  .landing .reveal { opacity: 0; transform: translateY(12px); transition: opacity .6s ease, transform .6s ease; }
+  .landing .reveal.tampil { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { .landing .reveal { opacity: 1; transform: none; transition: none; } }
+
+  @media (max-width: 1100px) { .paket-grid { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+  @media (max-width: 900px) {
+    .hero-grid, .harga-wrap { grid-template-columns: 1fr; gap: 28px; }
+    .fitur-grid { grid-template-columns: 1fr; }
+    .fitur-card--wide { grid-column: auto; grid-template-columns: 1fr; }
+    .langkah-row { grid-template-columns: 56px 1fr; }
+    .langkah-side { grid-column: 2; text-align: left; }
+    .sec { padding: 48px 0; }
+  }
+  @media (max-width: 560px) {
+    .hero { padding: 32px 0 36px; }
+    .hero h1 { font-size: 1.85rem; }
+    .paket-grid { grid-template-columns: 1fr; }
+    .paket-card.paket-utama { transform: none; }
+    .harga-card, .faq-item { padding: 16px; }
+    .akhir { padding: 40px 18px; }
+  }
+</style>
+
+<div class="landing">
+
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div class="reveal">
+        <h1>CS WhatsApp yang <em>cepat tanggap</em> untuk toko Anda.</h1>
+        <p class="sub">Bot menjawab harga, stok, dan varian dari spreadsheet Anda. Sisanya dialihkan ke admin lengkap dengan riwayat chat. Tidak perlu begadang balas chat.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="/register">Mulai uji coba gratis</a>
+          <a class="btn btn-ghost" href="#harga">Lihat harga</a>
+        </div>
+      </div>
+      <div class="mock reveal">
+        <div class="mock-head">
+          <div class="mock-avatar">TB</div>
+          <div>
+            <div class="mock-title">Toko Berkah</div>
+            <div class="mock-sub">dibalas otomatis oleh bot</div>
+          </div>
+        </div>
+        <div class="mock-body">
+          <div class="bubble masuk">Ka, kopi susu 1 liter masih ada? Berapa harganya?</div>
+          <div class="bubble keluar">Masih ada, kak. Harganya Rp65.000 per liter. Mau dikirim hari ini?</div>
+          <div class="bubble masuk">Mau. Transfernya ke mana ya?</div>
+          <div class="mock-status">dialihkan ke admin: permintaan rekening</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="fitur">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div class="eyebrow">Yang Anda dapat</div>
+        <h2>Semua yang dibutuhkan CS kecil, dalam satu bot.</h2>
+        <p>Tiga kemampuan inti yang bikin toko tetap responsif tanpa tambahan admin.</p>
+      </div>
+      <div class="fitur-grid">
+        <div class="fitur-card fitur-card--accent reveal">
+          <div class="fitur-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/><path d="M7 6h2"/><path d="M13 13h4"/><path d="M13 17h4"/></svg></div>
+          <h3>Ubah di spreadsheet, jawaban ikut berubah</h3>
+          <p>Harga dan stok tidak perlu setting ulang. Bot membaca Google Sheet Anda setiap chat, jadi perubahan di sheet langsung jadi jawaban bot.</p>
+          <span class="fitur-badge">Update detik itu juga</span>
+        </div>
+        <div class="fitur-card reveal">
+          <div class="fitur-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12 7.7L3 21l1.8-5a8.5 8.5 0 0 1 16.2-4.5Z"/><path d="M8 12h8"/><path d="M12 8v8"/></svg></div>
+          <h3>Layani sampai pembayaran, admin tinggal konfirmasi</h3>
+          <p>Harga, stok, varian sampai info transfer dijawab bot dari data Anda. Admin hanya konfirmasi kalau transfer sudah masuk, lengkap dengan riwayat chat.</p>
+          <span class="fitur-badge">Sampai bayar otomatis</span>
+        </div>
+        <div class="fitur-card fitur-card--wide reveal">
+          <div>
+            <div class="fitur-ico" aria-hidden="true" style="margin-bottom:10px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="11" rx="2"/><path d="M7 7V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2"/><path d="M9 12h6"/></svg></div>
+            <h3>Multi toko, satu panel</h3>
+            <p>Setiap nomor WA punya sheet dan admin sendiri. Toko A tidak pernah tercampur Toko B. Kelola semua dari satu login.</p>
+          </div>
+          <div class="fitur-wide-visual" aria-hidden="true">
+            <span class="pill on">Toko A</span><span class="arrow">→</span><span class="pill">Sheet A</span><span class="arrow">→</span><span class="pill">Admin A</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="cara">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <h2>Siap dipakai dalam beberapa menit.</h2>
+        <p>Tanpa install aplikasi, tanpa urus server.</p>
+      </div>
+      <ol class="langkah">
+        <li class="langkah-row reveal">
+          <div class="langkah-no">01</div>
+          <div><h3>Buat akun</h3><p>Trial 3 hari langsung aktif, tanpa kartu kredit.</p></div>
+          <div class="langkah-side">± 2 MENIT</div>
+        </li>
+        <li class="langkah-row reveal">
+          <div class="langkah-no">02</div>
+          <div><h3>Masukkan data toko</h3><p>Nama, nomor admin, nomor bot, dan link spreadsheet. Satu pertanyaan per layar.</p></div>
+          <div class="langkah-side">± 5 MENIT</div>
+        </li>
+        <li class="langkah-row reveal">
+          <div class="langkah-no">03</div>
+          <div><h3>Sambungkan WhatsApp</h3><p>Scan QR atau kode pairing. Bot langsung melayani di nomor Anda sendiri.</p></div>
+          <div class="langkah-side">± 2 MENIT</div>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="sec" id="harga">
+    <div class="wrap">
+      <div class="harga-head-row reveal">
+        <div class="sec-head" style="margin-bottom:0">
+          <div class="eyebrow">Harga</div>
+          <h2>Empat paket, bedanya jumlah balasan bot.</h2>
+          <p>Fitur sama di semua paket. Hemat 20 persen bila bayar tahunan.</p>
+        </div>
+        <div class="toggle" role="group" aria-label="Pilih periode">
+          <button type="button" id="btn-bulanan" class="aktif" onclick="gantiPeriode('bulanan')">Bulanan</button>
+          <button type="button" id="btn-tahunan" onclick="gantiPeriode('tahunan')">Tahunan <span class="hemat">hemat 20%</span></button>
+        </div>
+      </div>
+
+      <div class="paket-grid" id="paket-grid">
+        {% for p in paket_list %}
+        {% set per_bln = (p.harga_bulan / p.limit_pesan_bulan) | round(0) if p.limit_pesan_bulan else 0 %}
+        <div class="paket-card reveal {% if p.kode == 'toko' %}paket-utama{% endif %}" data-kode="{{ p.kode }}" data-harga="{{ p.harga_bulan }}" data-kuota="{{ p.limit_pesan_bulan }}">
+          {% if p.kode == 'toko' %}<div class="label-kecil">Paling banyak dipilih</div>{% endif %}
+          {% if p.kode == 'lite' %}<div class="label-kecil" style="background:#0F172A">Mulai hemat</div>{% endif %}
+          <div class="paket-nama">{{ p.nama }}</div>
+          <div class="paket-harga" data-harga-el>{{ p.harga_tampil }}</div>
+          <div class="paket-per"><span data-periode-el>per {{ masa_hari }} hari</span>, untuk satu nomor bot</div>
+          <div class="paket-kuota">{{ p.kuota_tampil }} balasan bot per bulan</div>
+          <div class="paket-perbalasan">Rp{{ per_bln|int }} per balasan</div>
+          <p class="paket-sub">{{ p.deskripsi }}</p>
+          <ul class="paket-list">
+            <li><svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="#22C55E"></circle><path d="M5 9.2l2.6 2.6L13 6.6" stroke="#0F172A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg> Jawaban produk dari spreadsheet</li>
+            <li><svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="#22C55E"></circle><path d="M5 9.2l2.6 2.6L13 6.6" stroke="#0F172A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg> Alihkan ke admin dengan riwayat</li>
+            <li><svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="#22C55E"></circle><path d="M5 9.2l2.6 2.6L13 6.6" stroke="#0F172A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg> Panel merchant sendiri</li>
+            <li><svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="#22C55E"></circle><path d="M5 9.2l2.6 2.6L13 6.6" stroke="#0F172A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg> Bantuan awal</li>
+          </ul>
+          <div class="actions"><a class="btn btn-primary" href="/register">Mulai uji coba gratis</a></div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="harga-wrap">
+        <div class="harga-card reveal">
+          <h2 style="font-size:1.08rem">Uji coba 3 hari gratis</h2>
+          <p class="lede" style="font-size:0.96rem; margin-top:6px">Semua fitur terbuka. Tidak perlu kartu kredit, tidak ada tagihan otomatis.</p>
+          <ul class="checklist">
+            <li><svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="#22C55E"></circle><path d="M5 9.2l2.6 2.6L13 6.6" stroke="#0F172A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg> Aktif seketika setelah daftar</li>
+            <li><svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="#22C55E"></circle><path d="M5 9.2l2.6 2.6L13 6.6" stroke="#0F172A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg> Data Anda tetap milik Anda</li>
+            <li><svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="#22C55E"></circle><path d="M5 9.2l2.6 2.6L13 6.6" stroke="#0F172A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg> Berhenti kapan saja, lewat kuota pakai PAYG sesuai tarif paket</li>
+          </ul>
+        </div>
+        <div class="harga-card reveal">
+          <h2 style="font-size:1.08rem">Cara berlangganan</h2>
+          <ul class="checklist">
+            <li><svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="#22C55E"></circle><path d="M5 9.2l2.6 2.6L13 6.6" stroke="#0F172A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg> Pilih paket di panel</li>
+            <li><svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="#22C55E"></circle><path d="M5 9.2l2.6 2.6L13 6.6" stroke="#0F172A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg> Transfer dan unggah bukti</li>
+            <li><svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="#22C55E"></circle><path d="M5 9.2l2.6 2.6L13 6.6" stroke="#0F172A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg> Verifikasi 1x24 jam, langganan aktif</li>
+            <li><svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="#22C55E"></circle><path d="M5 9.2l2.6 2.6L13 6.6" stroke="#0F172A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg> Naik atau turun paket kapan saja</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="faq-wrap reveal" style="margin-top:18px">
+        <div class="faq-item"><div class="faq-q">Kuota habis bagaimana?</div><div class="faq-a">Bot tetap siaga. Kelebihan balasan otomatis pakai saldo PAYG sesuai tarif paket Anda &mdash; makin besar paket, makin murah per balasan. Tidak langsung terblokir.</div></div>
+        <div class="faq-item"><div class="faq-q">Bisa ganti paket di tengah bulan?</div><div class="faq-a">Bisa kapan saja dari panel. Kuota menyesuaikan paket baru, sisa masa aktif tetap berjalan.</div></div>
+        <div class="faq-item"><div class="faq-q">Data spreadsheet aman?</div><div class="faq-a">Sheet hanya dibaca untuk menjawab chat. Tidak diubah, tidak dibagikan. Akses bisa dicabut kapan saja dari pengaturan Google Sheet Anda.</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" style="padding-top:18px">
+    <div class="wrap">
+      <div class="akhir reveal">
+        <h2>Siap dicoba di nomor Anda sendiri?</h2>
+        <p>Daftar, isi data toko beberapa menit, biarkan bot menjawab yang berulang.</p>
+        <div class="actions">
+          <a class="btn btn-light" href="/register">Mulai uji coba gratis</a>
+          <a class="btn btn-ghost" href="/login">Masuk</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div class="wrap foot-row">
+      <div class="brand"><svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--primary)"></rect><path d="M10 21.5V10.5h3.4c2.5 0 4.1 1.3 4.1 3.4 0 1.5-.8 2.6-2.2 3.1l2.6 4.5h-2.5l-2.3-4.1h-1.3v4.1H10Zm2.2-5.8h1.2c1.2 0 1.9-.6 1.9-1.6s-.7-1.6-1.9-1.6h-1.2v3.2Z" fill="var(--accent)"></path><path d="M20.2 21.5V10.5h2.2v11h-2.2Z" fill="#F8FAFC"></path></svg><span class="brand-name">CSku</span></div>
+      <p>CS WhatsApp otomatis 24 jam.</p>
+      <nav class="foot-links" aria-label="Tautan footer"><a href="#fitur">Fitur</a><a href="#cara">Cara kerja</a><a href="#harga">Harga</a><a href="/bantuan">Bantuan</a><a href="/login">Masuk</a></nav>
+    </div>
+  </footer>
+</div>
+
+<script>
+(function(){
+  function gantiPeriode(p){
+    var bulanan = p === 'bulanan';
+    document.getElementById('btn-bulanan').classList.toggle('aktif', bulanan);
+    document.getElementById('btn-tahunan').classList.toggle('aktif', !bulanan);
+    document.querySelectorAll('.paket-card').forEach(function(card){
+      var harga = parseInt(card.getAttribute('data-harga')||'0',10);
+      var el = card.querySelector('[data-harga-el]');
+      var per = card.querySelector('[data-periode-el]');
+      if(!el) return;
+      if(bulanan){
+        el.textContent = 'Rp' + harga.toLocaleString('id-ID');
+        if(per) per.textContent = 'per 30 hari';
+      } else {
+        var tahunanPerBulan = Math.round(harga * 0.8);
+        var tahunanTotal = tahunanPerBulan * 12;
+        el.innerHTML = 'Rp' + tahunanPerBulan.toLocaleString('id-ID') + ' <small>/bulan</small>';
+        if(per) per.textContent = 'Rp' + tahunanTotal.toLocaleString('id-ID') + ' per tahun';
+      }
+    });
+  }
+  window.gantiPeriode = gantiPeriode;
+})();
+(function(){
+  // UTM carryover: landing -> /register (F1 tracking, tanpa ubah backend)
+  try {
+    var q = new URLSearchParams(window.location.search);
+    var keys = ['utm_source','utm_medium','utm_campaign','utm_content'];
+    var ada = false, simpan = {};
+    try {
+      var lama = JSON.parse(sessionStorage.getItem('csku_utm') || '{}');
+      simpan = lama || {};
+    } catch(e) { simpan = {}; }
+    keys.forEach(function(k){
+      var v = q.get(k);
+      if (v) { simpan[k] = v; ada = true; }
+    });
+    if (ada || Object.keys(simpan).length) {
+      try { sessionStorage.setItem('csku_utm', JSON.stringify(simpan)); } catch(e) {}
+      try { localStorage.setItem('csku_utm', JSON.stringify(simpan)); } catch(e) {}
+    }
+    var aktif = ada ? simpan : simpan;
+    var isi = Object.keys(aktif || {}).length ? new URLSearchParams(aktif).toString() : '';
+    if (isi) {
+      document.querySelectorAll('a[href^="/register"]').forEach(function(a){
+        try {
+          var u = new URL(a.getAttribute('href'), window.location.origin);
+          var gab = new URLSearchParams(u.search);
+          Object.keys(aktif).forEach(function(k){ if(!gab.get(k)) gab.set(k, aktif[k]); });
+          u.search = gab.toString();
+          a.setAttribute('href', u.pathname + (gab.toString() ? '?' + gab.toString() : ''));
+        } catch(e) {}
+      });
+    }
+  } catch(e) {}
+})();
+(function(){
+  function mulai(){
+    var els = document.querySelectorAll('.landing .reveal');
+    if(!els.length) return;
+    if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches){ els.forEach(function(e){ e.classList.add('tampil'); }); return; }
+    var io = new IntersectionObserver(function(entries){ entries.forEach(function(en){ if(en.isIntersecting){ en.target.classList.add('tampil'); io.unobserve(en.target); } }); }, { rootMargin: '0px 0px -8% 0px' });
+    els.forEach(function(e){ io.observe(e); });
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mulai); else mulai();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,19 @@
+services:
+  csku-bridge:
+    build: .
+    container_name: csku-bridge
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:17913:8000"
+    env_file: .env
+    networks:
+      - chatwoot_default
+      - n8n-server_default
+      - mpwa-uji_mpwa_net
+networks:
+  chatwoot_default:
+    external: true
+  n8n-server_default:
+    external: true
+  mpwa-uji_mpwa_net:
+    external: true

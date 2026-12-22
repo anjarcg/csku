@@ -1,0 +1,28 @@
+services:
+  umkm-panel:
+    build: .
+    container_name: umkm-panel
+    restart: unless-stopped
+    ports:
+    - 127.0.0.1:48330:8000
+    env_file:
+    - .env
+    volumes:
+    - panel-data:/data
+    networks:
+    - default
+    - waha_default
+    - n8n-server_default
+    - mpwa-uji_mpwa_net
+    - gopay-gateway_default
+networks:
+  waha_default:
+    external: true
+  n8n-server_default:
+    external: true
+  mpwa-uji_mpwa_net:
+    external: true
+  gopay-gateway_default:
+    external: true
+volumes:
+  panel-data: null

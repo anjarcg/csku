@@ -1,0 +1,74 @@
+services:
+  mpwa-db:
+    image: mysql:8.0
+    container_name: mpwa-db
+    restart: unless-stopped
+    command: --default-authentication-plugin=mysql_native_password --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MPWA_DB_PASS}
+      MYSQL_DATABASE: mpwa
+      MYSQL_USER: mpwa
+      MYSQL_PASSWORD: ${MPWA_DB_PASS}
+    volumes:
+      - mpwa-mysql:/var/lib/mysql
+    networks:
+      - mpwa_net
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u mpwa -p$$MYSQL_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  mpwa-app:
+    build:
+      context: /opt/mpwa-uji
+      dockerfile: Dockerfile.php
+    container_name: mpwa-app
+    restart: unless-stopped
+    depends_on:
+      mpwa-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:54321:80"
+    volumes:
+      - /opt/mpwa-uji/src:/var/www/html
+    environment:
+      DB_CONNECTION: mysql
+      DB_HOST: mpwa-db
+      DB_PORT: 3306
+      DB_DATABASE: mpwa
+      DB_USERNAME: mpwa
+      DB_PASSWORD: ${MPWA_DB_PASS}
+      WA_URL_SERVER: http://mpwa-node:3100
+    networks:
+      - mpwa_net
+
+  mpwa-node:
+    image: node:20-bookworm-slim
+    container_name: mpwa-node
+    restart: unless-stopped
+    depends_on:
+      mpwa-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:54322:3100"
+    volumes:
+      - /opt/mpwa-uji/src:/app
+    working_dir: /app
+    environment:
+      PORT_NODE: 3100
+      DB_HOST: mpwa-db
+      DB_PORT: 3306
+      DB_DATABASE: mpwa
+      DB_USERNAME: mpwa
+      DB_PASSWORD: ${MPWA_DB_PASS}
+    networks:
+      - mpwa_net
+    command: ["node", "server.js"]
+
+networks:
+  mpwa_net:
+    driver: bridge
+
+volumes:
+  mpwa-mysql:

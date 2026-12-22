@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}Langganan | Umkmku{% endblock %}
+{% block content %}
+<h1>Langganan</h1>
+<p class="lede">Pilih paket sesuai ramainya pesan pelanggan Anda. Semua paket punya fitur yang sama, bedanya jumlah balasan bot per bulan.</p>
+
+{% if info %}<div class="ok-box" role="status" style="margin-top:20px">{{ info }}</div>{% endif %}
+
+<section class="card" style="margin-top:24px" aria-labelledby="judul-status">
+  <h2 id="judul-status">Paket Anda saat ini</h2>
+  {% if lg %}
+  <dl class="kv">
+    <dt>Paket</dt><dd>{{ paket_saya.nama if paket_saya else ('Masa uji coba' if lg.status == 'trial' else '-') }}</dd>
+    <dt>Status</dt>
+    <dd>
+      {% if lg.status == 'aktif' %}<span class="badge badge-live">Langganan aktif sampai {{ lg.berakhir_tanggal }}</span>
+      {% elif lg.status == 'trial' %}<span class="badge">Masa uji coba sampai {{ lg.berakhir_tanggal }}</span>
+      {% else %}<span class="badge badge-warn">{{ lg.status }}</span>{% endif %}
+    </dd>
+    <dt>Sisa kuota balasan bot</dt>
+    <dd class="mono">{{ kuota.sisa }} dari {{ kuota.limit }}</dd>
+  </dl>
+  <div class="actions">
+    {% if paket_saya %}
+    <form method="post" action="/langganan/pilih" style="display:inline">
+      <input type="hidden" name="paket_kode" value="{{ paket_saya.kode }}">
+      <button class="btn btn-primary" type="submit">Perpanjang sekarang</button>
+    </form>
+    {% else %}
+    <a class="btn btn-primary" href="#daftar-paket">Pilih paket sekarang</a>
+    {% endif %}
+    <a class="btn btn-ghost" href="#daftar-paket">Ganti paket</a>
+    <a class="btn btn-ghost" href="/langganan/riwayat">Lihat riwayat pembayaran</a>
+  </div>
+  {% else %}
+  <p class="hint" style="margin-top:10px">Anda belum punya paket aktif. Pilih salah satu paket di bawah untuk melanjutkan.</p>
+  <div class="actions">
+    <a class="btn btn-ghost" href="/langganan/riwayat">Lihat riwayat pembayaran</a>
+  </div>
+  {% endif %}
+</section>
+
+<div class="paket-grid" id="daftar-paket">
+  {% for p in paket_list %}
+  <section class="paket-card {% if p.kode == 'toko' %}paket-utama{% endif %}">
+    {% if p.kode == 'toko' %}<div class="label-kecil">Paling banyak dipilih</div>{% endif %}
+    <div class="paket-nama">{{ p.nama }}</div>
+    <div class="paket-harga">{{ p.harga_tampil }}</div>
+    <div class="paket-per">per bulan, untuk satu nomor bot</div>
+    <div class="paket-kuota">{{ p.kuota_tampil }} balasan bot per bulan</div>
+    <p class="hint">{{ p.deskripsi }}</p>
+    <ul class="paket-list">
+      <li><svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="#22C55E"></circle><path d="M5 9.2l2.6 2.6L13 6.6" stroke="#0F172A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg> Jawaban produk dari spreadsheet sendiri</li>
+      <li><svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="#22C55E"></circle><path d="M5 9.2l2.6 2.6L13 6.6" stroke="#0F172A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg> Pengalihan ke admin dengan riwayat chat</li>
+      <li><svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="#22C55E"></circle><path d="M5 9.2l2.6 2.6L13 6.6" stroke="#0F172A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg> Panel pengaturan merchant sendiri</li>
+      <li><svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="#22C55E"></circle><path d="M5 9.2l2.6 2.6L13 6.6" stroke="#0F172A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg> Bantuan penyetelan awal</li>
+    </ul>
+    <div class="actions">
+      {% if paket_saya and paket_saya.kode == p.kode %}
+      <span class="badge badge-live">Paket Anda saat ini</span>
+      {% else %}
+      <form method="post" action="/langganan/pilih" data-konfirmasi="1" data-nama="{{ p.nama }}"
+            data-harga="{{ p.harga_tampil }}" data-kuota="{{ p.kuota_tampil }}">
+        <input type="hidden" name="paket_kode" value="{{ p.kode }}">
+        <button class="btn btn-primary" type="submit">Pilih Paket {{ p.nama }}</button>
+      </form>
+      {% endif %}
+    </div>
+  </section>
+  {% endfor %}
+</div>
+
+
+<section class="card" style="margin-top:22px" aria-labelledby="judul-payg-langganan">
+  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between">
+    <h2 id="judul-payg-langganan" style="display:flex;align-items:center;gap:10px">
+      <span aria-hidden="true" style="width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 16%,var(--card));border:1px solid color-mix(in srgb,var(--accent) 38%,var(--border))">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6H19a2 2 0 0 1 2 2v8a2.5 2.5 0 0 1-2.5 2.5H5.5A2.5 2.5 0 0 1 3 16v-7.5Z" stroke="var(--accent)" stroke-width="1.6"/><path d="M16.5 12a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6Z" stroke="var(--accent)" stroke-width="1.5"/><path d="M3 10.2h14" stroke="var(--border)" stroke-width="1.2"/></svg>
+      </span>
+      Bayar per balasan (PAYG)
+    </h2>
+    <span class="badge" style="font-family:'JetBrains Mono',monospace;font-size:11.5px;letter-spacing:.04em">Fleksibel</span>
+  </div>
+  <p class="hint" style="margin-top:10px;max-width:46rem">Kalau kuota paket habis, bot tetap jalan pakai saldo PAYG. Tarif menyesuaikan paket aktif. Isi minimal Rp30.000.</p>
+  <dl style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px">
+    <div style="background:var(--card-2);border:1px solid var(--border);border-radius:12px;padding:12px 14px">
+      <dt class="hint" style="margin:0">Saldo kamu</dt>
+      <dd class="mono" style="margin-top:4px;font-weight:600;color:var(--fg)">{{ payg_saldo_tampil or 'Rp0' }}</dd>
+      <dd class="hint" style="margin-top:2px">{{ payg_estimasi if payg_estimasi is not none else 0 }} balasan</dd>
+    </div>
+    <div style="background:var(--card-2);border:1px solid var(--border);border-radius:12px;padding:12px 14px">
+      <dt class="hint" style="margin:0">Tarif kamu</dt>
+      <dd class="mono" style="margin-top:4px;font-weight:600;color:var(--fg)">Rp {{ payg_tarif or 500 }}/balasan</dd>
+      <dd class="hint" style="margin-top:2px">{{ payg_paket_label or 'Free' }}</dd>
+    </div>
+    <div style="background:var(--card-2);border:1px solid var(--border);border-radius:12px;padding:12px 14px">
+      <dt class="hint" style="margin:0">Minim top-up</dt>
+      <dd class="mono" style="margin-top:4px;font-weight:600;color:var(--fg)">Rp30.000</dd>
+      <dd class="hint" style="margin-top:2px">masuk instan via QRIS</dd>
+    </div>
+  </dl>
+  <details style="margin-top:14px;border:1px solid var(--border);border-radius:12px;padding:12px 14px;background:var(--card-2)">
+    <summary style="cursor:pointer;font-size:13px;font-weight:600;list-style:none">Lihat tarif per paket</summary>
+    <div class="tabel-wrap" style="margin-top:10px">
+      <table class="tabel" style="font-size:13px">
+        <thead><tr><th>Paket</th><th>Tarif per balasan</th></tr></thead>
+        <tbody>
+          <tr><td>Free</td><td class="mono">Rp500</td></tr>
+          <tr><td>Lite</td><td class="mono">Rp298</td></tr>
+          <tr><td>Kios</td><td class="mono">Rp299</td></tr>
+          <tr><td>Toko</td><td class="mono">Rp166</td></tr>
+          <tr><td>Gerai</td><td class="mono">Rp119</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </details>
+  <div class="actions">
+    <a class="btn btn-primary" href="/payg/topup">Top-up PAYG</a>
+    <a class="btn btn-ghost" href="/payg/riwayat">Riwayat PAYG</a>
+  </div>
+</section>
+
+<section class="card" style="margin-top:22px">
+  <p style="margin:0">Belum yakin? Mulai dari Paket Kios. Anda bisa naik paket kapan saja, dan sisa kuota bulan berjalan tetap terhitung.</p>
+</section>
+
+<script>
+(function () {
+  document.querySelectorAll('form[data-konfirmasi]').forEach(function (f) {
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var nama = f.getAttribute('data-nama');
+      var harga = f.getAttribute('data-harga');
+      var kuota = f.getAttribute('data-kuota');
+      var latar = document.createElement('div');
+      latar.className = 'dialog-latar';
+      latar.innerHTML =
+        '<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="judul-konfirmasi">' +
+        '<h2 id="judul-konfirmasi">Pilih Paket ' + nama + '?</h2>' +
+        '<p>Anda memilih Paket ' + nama + ', ' + harga + ' per bulan, kuota ' + kuota + ' balasan bot per bulan.</p>' +
+        '<div class="actions">' +
+        '<button class="btn btn-primary" type="button" id="ya-pilih">Lanjut ke pembayaran</button>' +
+        '<button class="btn btn-ghost" type="button" id="batal-pilih">Ganti pilihan</button>' +
+        '</div></div>';
+      document.body.appendChild(latar);
+      var tombol = latar.querySelector('#ya-pilih');
+      tombol.focus();
+      latar.querySelector('#batal-pilih').addEventListener('click', function () {
+        document.body.removeChild(latar);
+      });
+      tombol.addEventListener('click', function () {
+        document.body.removeChild(latar);
+        f.submit();
+      });
+    });
+  });
+})();
+</script>
+{% endblock %}

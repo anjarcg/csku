@@ -1,0 +1,34 @@
+services:
+  umkm-engine:
+    build: .
+    container_name: umkm-engine
+    restart: unless-stopped
+    expose:
+      - "8000"
+    ports:
+      - "127.0.0.1:48331:8000"
+    env_file:
+      - .env
+    networks:
+      - mpwa-uji_mpwa_net
+      - waha_default
+      - n8n-server_default
+      - ai-net
+      - litellm_internal
+      - umkm-panel_default
+      - argus_default
+networks:
+  mpwa-uji_mpwa_net:
+    external: true
+  waha_default:
+    external: true
+  n8n-server_default:
+    external: true
+  ai-net:
+    external: true
+  litellm_internal:
+    external: true
+  umkm-panel_default:
+    external: true
+  argus_default:
+    external: true

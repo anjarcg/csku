@@ -1,0 +1,134 @@
+name: csku
+
+services:
+  pg:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${PGUSER:-n8nuser}
+      POSTGRES_PASSWORD: ${PGPASSWORD:?isi PGPASSWORD di .env root}
+      POSTGRES_DB: chatdb
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - ./db/chatdb-schema.sql.gz:/docker-entrypoint-initdb.d/chatdb.sql.gz:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PGUSER:-n8nuser} -d chatdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks: [csku]
+
+  mpwa-db:
+    image: mysql:8.0
+    restart: unless-stopped
+    command: --default-authentication-plugin=mysql_native_password --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MPWA_DB_PASS:?isi MPWA_DB_PASS di .env root}
+      MYSQL_DATABASE: mpwa
+      MYSQL_USER: mpwa
+      MYSQL_PASSWORD: ${MPWA_DB_PASS}
+    volumes:
+      - mpwa-mysql:/var/lib/mysql
+      - ./db/mpwa.sql.gz:/docker-entrypoint-initdb.d/mpwa.sql.gz:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u mpwa -p$$MYSQL_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks: [csku]
+
+  mpwa-app:
+    build:
+      context: ./mpwa
+      dockerfile: Dockerfile.php
+    container_name: mpwa-app
+    restart: unless-stopped
+    depends_on:
+      mpwa-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:54321:80"
+    volumes:
+      - ./mpwa/src:/var/www/html
+    environment:
+      DB_CONNECTION: mysql
+      DB_HOST: mpwa-db
+      DB_PORT: 3306
+      DB_DATABASE: mpwa
+      DB_USERNAME: mpwa
+      DB_PASSWORD: ${MPWA_DB_PASS}
+      WA_URL_SERVER: http://mpwa-node:3100
+    networks: [csku]
+
+  mpwa-node:
+    image: node:20-bookworm-slim
+    container_name: mpwa-node
+    restart: unless-stopped
+    depends_on:
+      mpwa-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:54322:3100"
+    volumes:
+      - ./mpwa/src:/app
+    working_dir: /app
+    environment:
+      PORT_NODE: 3100
+      DB_HOST: mpwa-db
+      DB_PORT: 3306
+      DB_DATABASE: mpwa
+      DB_USERNAME: mpwa
+      DB_PASSWORD: ${MPWA_DB_PASS}
+    command: ["node", "server.js"]
+    networks: [csku]
+
+  umkm-panel:
+    build: ./panel
+    container_name: umkm-panel
+    restart: unless-stopped
+    depends_on:
+      mpwa-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:48330:8000"
+    env_file: ./panel/.env
+    volumes:
+      - panel-data:/data
+    networks: [csku]
+
+  umkm-engine:
+    build: ./engine
+    container_name: umkm-engine
+    restart: unless-stopped
+    depends_on:
+      pg:
+        condition: service_healthy
+      mpwa-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:48331:8000"
+    env_file: ./engine/.env
+    networks: [csku]
+
+  csku-bridge:
+    build: ./bridge
+    container_name: csku-bridge
+    restart: unless-stopped
+    depends_on:
+      pg:
+        condition: service_healthy
+      umkm-engine:
+        condition: service_started
+    ports:
+      - "127.0.0.1:17913:8000"
+    env_file: ./bridge/.env
+    networks: [csku]
+
+networks:
+  csku:
+    name: csku_default
+
+volumes:
+  pg-data:
+  mpwa-mysql:
+  panel-data:

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Riwayat pembayaran | CSku{% endblock %}
+{% block content %}
+<h1>Riwayat pembayaran</h1>
+<p class="lede">Semua pembayaran yang pernah Anda buat beserta statusnya.</p>
+
+{% if error %}<div class="danger-box" role="alert" style="margin-top:20px">{{ error }}</div>{% endif %}
+{% if info %}<div class="ok-box" role="status" style="margin-top:20px">{{ info }}</div>{% endif %}
+
+<div style="margin-top:18px; display:flex; gap:10px; flex-wrap:wrap">
+  <a class="btn btn-ghost" href="/langganan">Ke halaman langganan</a>
+</div>
+
+<section class="card" style="margin-top:24px">
+  {% if rows %}
+  <div class="tabel-wrap">
+    <table class="tabel">
+      <thead>
+        <tr>
+          <th>Waktu</th><th>Jenis</th><th>Paket</th><th>Nominal</th><th>Kode pembayaran</th><th>Status</th><th>Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td class="mono">{{ r.waktu }}</td>
+          <td>{{ r.jenis or 'Paket' }}</td>
+          <td>{{ r.paket_nama }}</td>
+          <td class="mono">{{ r.nominal_tampil }}</td>
+          <td class="mono">{{ r.kode_tampil or r.kode_pembayaran }}</td>
+          <td>
+            <span class="badge {% if r.badge == 'Pembayaran diterima' %}badge-live{% elif r.badge == 'Pembayaran perlu diperbaiki' %}badge-warn{% endif %}">{{ r.badge }}</span>
+            <div class="hint">{{ r.keterangan }}</div>
+          </td>
+          <td><a class="btn btn-ghost" style="padding:6px 12px; font-size:13px" href="{{ r.tautan or ('/langganan/bayar?kode=' + r.kode_pembayaran) }}">Buka</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="hint" style="margin-top:6px">Belum ada pembayaran. Pembayaran yang Anda lakukan akan muncul di sini.</p>
+  {% endif %}
+</section>
+{% endblock %}

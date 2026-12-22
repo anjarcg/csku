@@ -1,0 +1,20 @@
+# secrets & runtime
+.env
+**/.env
+!**/.env.example
+**/credentials/
+
+# dependency (rebuild saat deploy)
+node_modules/
+vendor/
+
+# python
+**/__pycache__/
+*.pyc
+.venv/
+
+# runtime
+*.log
+*.bak*
+**/backups/
+**/storage/logs/*

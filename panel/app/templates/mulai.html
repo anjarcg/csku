@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Mulai | CSku{% endblock %}
+{% block content %}
+<div style="max-width:620px; margin:0 auto">
+  <div class="langkah-no">Langkah {{ langkah }} dari 4</div>
+  <div class="step-bar" aria-hidden="true">
+    {% for i in [1,2,3,4] %}<span class="{% if i <= langkah %}isi{% endif %}"></span>{% endfor %}
+  </div>
+
+  <h1 style="margin-top:16px">{{ langkah_info.judul }}</h1>
+  <p class="lede">{{ langkah_info.lede }}</p>
+
+  <section class="card" style="margin-top:24px">
+    {% if error %}
+    <div class="err-summary" role="alert" tabindex="-1" id="ringkasan-error">
+      <h2>Periksa kembali isian yang ditandai merah</h2>
+      <p>{{ error }}</p>
+    </div>
+    {% endif %}
+    {% if info %}
+    <div class="ok-box" role="status">{{ info }}</div>
+    {% endif %}
+
+    <form method="post" action="/mulai" id="form-langkah" novalidate>
+      <input type="hidden" name="langkah" value="{{ langkah }}">
+      <div class="field">
+        <label for="nilai">{{ langkah_info.label }}</label>
+        {% if langkah == 4 %}
+        <input type="url" id="nilai" name="nilai" placeholder="{{ langkah_info.placeholder }}"
+               value="{{ 'https://docs.google.com/spreadsheets/d/' ~ data.link_spreadsheet ~ '/edit' if data.link_spreadsheet else '' }}"
+               aria-describedby="hint-nilai">
+        {% else %}
+        <input type="text" id="nilai" name="nilai" placeholder="{{ langkah_info.placeholder }}"
+               value="{{ data[langkah_info.kolom] or '' }}" inputmode="{{ 'numeric' if langkah in [2,3] else 'text' }}"
+               {% if langkah_info.hint %}aria-describedby="hint-nilai"{% endif %}>
+        {% endif %}
+        {% if langkah_info.hint %}<div class="hint" id="hint-nilai">{{ langkah_info.hint }}</div>{% endif %}
+        <div class="err-inline" id="err-nilai" aria-live="polite"></div>
+      </div>
+      <div class="actions">
+        {% if langkah > 1 %}<a class="btn btn-ghost" href="/mulai?langkah={{ langkah - 1 }}">Kembali</a>{% endif %}
+        <button class="btn btn-primary" type="submit" id="btn-lanjut">
+          {% if langkah == 4 %}Simpan dan lanjutkan{% else %}Lanjut{% endif %}
+        </button>
+        {% if langkah > 1 %}
+        <button class="btn btn-ghost" type="submit" name="lewati" value="1">Lewati dulu, saya isi nanti</button>
+        {% endif %}
+      </div>
+    </form>
+  </section>
+
+  {% if langkah == 4 %}
+  <p class="foot-note"><a href="/bantuan#spreadsheet" target="_blank" rel="noopener">Lihat cara menyiapkan spreadsheet</a></p>
+  {% endif %}
+  <p class="foot-note">Data tersimpan otomatis. Bisa dilanjutkan kapan saja.</p>
+</div>
+
+<script>
+(function () {
+  var f = document.getElementById('form-langkah');
+  var el = document.getElementById('nilai');
+  var err = document.getElementById('err-nilai');
+  var langkah = {{ langkah }};
+
+  function uji(v) {
+    v = (v || '').trim();
+    if (langkah === 1) return v.length >= 2 ? '' : 'Nama merchant minimal 2 huruf.';
+    if (langkah === 2) return /^\+?[\d\s-]{9,}$/.test(v) ? '' : 'Nomor admin tidak valid (contoh: 081234567890).';
+    if (langkah === 3) return /^\+?[\d\s-]{9,}$/.test(v) ? '' : 'Nomor bot tidak valid (contoh: 081234567890).';
+    return (/spreadsheets\/d\/[A-Za-z0-9_-]{10,}/.test(v) || /^[A-Za-z0-9_-]{10,}$/.test(v))
+      ? '' : 'Harus URL Google Sheets atau ID spreadsheet.';
+  }
+
+  el.addEventListener('blur', function () {
+    var pesan = uji(el.value);
+    el.setAttribute('aria-invalid', pesan ? 'true' : 'false');
+    err.textContent = pesan;
+  });
+
+  f.addEventListener('submit', function (e) {
+    if (e.submitter && e.submitter.name === 'lewati') return;
+    var pesan = uji(el.value);
+    if (pesan) {
+      e.preventDefault();
+      el.setAttribute('aria-invalid', 'true');
+      err.textContent = pesan;
+      var box = document.getElementById('ringkasan-error');
+      if (!box) {
+        box = document.createElement('div');
+        box.className = 'err-summary';
+        box.id = 'ringkasan-error';
+        box.setAttribute('role', 'alert');
+        box.tabIndex = -1;
+        box.innerHTML = '<h2>Periksa kembali isian yang ditandai merah</h2><p>' + pesan + '</p>';
+        f.parentNode.insertBefore(box, f);
+      }
+      box.focus();
+    }
+  });
+
+  if (document.getElementById('ringkasan-error')) {
+    document.getElementById('ringkasan-error').focus();
+  }
+})();
+</script>
+{% endblock %}
