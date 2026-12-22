@@ -4,7 +4,7 @@ from app.main import cari_data_toko
 
 async def main():
     for q in ["katanya", "ada", "disini", "sandal"]:
-        r = await cari_data_toko("6289675443679", q)
+        r = await cari_data_toko("6280000000000", q)
         print("=== KUERI:", q, "len=", len(r or ""))
         print((r or "")[:300])
         print()

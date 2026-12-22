@@ -2,6 +2,7 @@
 # MPWA+UMKM watchdog v3: respect engine_active (fastapi -> engine, else n8n)
 set -u
 LOG="/var/log/mpwa-watchdog.log"
+WA_BODY="${WA_BODY:-}"
 DB_PASS=$(grep -oP '^MPWA_DB_PASS=\K.*' /opt/mpwa-uji/.env | tr -d '"' | tr -d '\r')
 ENGINE_ACTIVE=$(docker exec umkm-panel python3 -c "import sqlite3; c=sqlite3.connect('/data/panel.db'); print(list(c.execute(\"SELECT value FROM settings WHERE key='engine_active'\"))[0][0])" 2>/dev/null | tr -d "\r\n " 2>/dev/null)
 if docker ps --format "{{.Names}}" 2>/dev/null | grep -q "^csku-bridge$"; then
@@ -12,20 +13,20 @@ else
   EXPECTED="http://n8n-server-n8n-1:5678/webhook/chat-mpwa-umkm"
 fi
 # 1. devices webhook internal
-RAW=$(docker exec mpwa-db mysql -umpwa -p"$DB_PASS" mpwa -N -e "SELECT webhook FROM devices WHERE body='6289675443679' LIMIT 1;" 2>&1 | grep http | tr -d "\r\n ")
+RAW=$(docker exec mpwa-db mysql -umpwa -p"$DB_PASS" mpwa -N -e "SELECT webhook FROM devices WHERE body='${WA_BODY:?set WA_BODY}' LIMIT 1;" 2>&1 | grep http | tr -d "\r\n ")
 if echo "$RAW" | grep -q "Access denied"; then
   echo "$(date -u +'%F %T') watchdog v3: AUTH-DB-GAGAL — password DB salah, semua cek DB nonaktif!" >> "$LOG" 2>&1
 fi
 if [ "$RAW" != "$EXPECTED" ] && [ "$RAW" != "" ]; then
   echo "$(date -u +'%F %T') watchdog v2: webhook mismatch ($RAW) -> fix" >> "$LOG" 2>&1
-  docker exec mpwa-db mysql -umpwa -p"$DB_PASS" mpwa -e "UPDATE devices SET webhook='$EXPECTED' WHERE body='6289675443679';" >/dev/null 2>&1
+  docker exec mpwa-db mysql -umpwa -p"$DB_PASS" mpwa -e "UPDATE devices SET webhook='$EXPECTED' WHERE body='${WA_BODY:?set WA_BODY}';" >/dev/null 2>&1
   docker restart mpwa-node >/dev/null 2>&1
 fi
 # 2. duplicate devices
-CNT=$(docker exec mpwa-db mysql -umpwa -p"$DB_PASS" mpwa -N -e "SELECT COUNT(*) FROM devices WHERE body='6289675443679';" 2>&1 | grep -oE "[0-9]+" | tail -n 1)
+CNT=$(docker exec mpwa-db mysql -umpwa -p"$DB_PASS" mpwa -N -e "SELECT COUNT(*) FROM devices WHERE body='${WA_BODY:?set WA_BODY}';" 2>&1 | grep -oE "[0-9]+" | tail -n 1)
 if [ "$CNT" != "1" ] && [ "$CNT" != "" ]; then
   echo "$(date -u +'%F %T') watchdog v2: duplicate $CNT -> clean" >> "$LOG" 2>&1
-  docker exec mpwa-db mysql -umpwa -p"$DB_PASS" mpwa -e "DELETE FROM devices WHERE id != (SELECT id FROM (SELECT id FROM devices WHERE body='6289675443679' LIMIT 1) t) AND body='6289675443679';" >/dev/null 2>&1
+  docker exec mpwa-db mysql -umpwa -p"$DB_PASS" mpwa -e "DELETE FROM devices WHERE id != (SELECT id FROM (SELECT id FROM devices WHERE body='${WA_BODY:?set WA_BODY}' LIMIT 1) t) AND body='${WA_BODY:?set WA_BODY}';" >/dev/null 2>&1
 fi
 # 3. n8n -> litellm internal reachable?
 if ! docker exec n8n-server-n8n-1 timeout 5 getent hosts litellm >/dev/null 2>&1; then

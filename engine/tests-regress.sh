@@ -25,7 +25,7 @@ echo "== T5 satu pesan satu slot antre =="
 C=$(grep -c 'wa_antre_slot' /opt/umkm-engine/app/main.py)
 [ "$C" = "1" ] && ok "T5 (1 ref)" || bad T5 "$C refs"
 echo "== T6 tanpa secret di source =="
-grep -rn 'Kucingilang13\|password.*=.*".\{4,\}"' /opt/umkm-engine/app/main.py | grep -vi 'password=password\|password=PGPASSWORD\|password=MPWA' | grep -q . && bad T6 "secret di source" || ok T6
+grep -rn 'password.*=.*".\{4,\}"' /opt/umkm-engine/app/main.py | grep -vi 'password=password\|password=PGPASSWORD\|password=MPWA' | grep -q . && bad T6 "secret di source" || ok T6
 echo "== T7 pola error-200 lengkap =="
 grep -q 'your request was rejected' /opt/umkm-engine/app/main.py && grep -q 'empty reply on' /opt/umkm-engine/app/main.py && ok T7 || bad T7 "pola kurang"
 echo "== T8 .env 600 =="
